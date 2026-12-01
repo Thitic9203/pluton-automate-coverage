@@ -2,16 +2,15 @@
 // Secrets (Pages, set by the owner): JIRA_BASIC = "email:token", QASE_API_TOKEN. Reads filter 23931, never writes a filter:
 // 23931 / 23932 stay owned by the ols-qa-e2e publisher (ols-tickets-publish R7).
 import { e2eTicketFigure, qaseCases, jiraFilterKeys } from '../../lib/e2e-tickets-core.mjs'
+import { automationStatusAutomated } from '../../public/ma-progress-core.mjs' // live-qase-tabs R3a: field 97 = Automated, same reader as the tab
 
 const ALL_FILTER = 23931 // Done in-scope OLS tickets (kept by the ols-qa-e2e publisher)
 const AUTOMATED_FILTER = 23932 // linked on the card only
-const AUTOMATION_STATUS_FIELD = 97 // live-qase-tabs R3a: "2" = Automated
 const EDGE_TTL = 300 // R16: edge-cached 5 min
 
 const json = (status, body, extra = {}) => new Response(JSON.stringify(body), {
   status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...extra },
 })
-const automated = c => (c.custom_fields || []).some(f => Number(f.id) === AUTOMATION_STATUS_FIELD && String(f.value) === '2')
 
 export async function onRequest(context) {
   const { request, env } = context
@@ -32,7 +31,7 @@ export async function onRequest(context) {
       jiraFilterKeys(fetch, 'Basic ' + btoa(env.JIRA_BASIC), ALL_FILTER),
       qaseCases(fetch, env.QASE_API_TOKEN, 'OLS'),
     ])
-    fig = e2eTicketFigure({ doneKeys, cases, project: 'OLS', isAutomated: automated })
+    fig = e2eTicketFigure({ doneKeys, cases, project: 'OLS', isAutomated: automationStatusAutomated })
   } catch (e) {
     return json(502, { status: false, errorMessage: String(e.message || e) })
   }

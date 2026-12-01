@@ -151,7 +151,7 @@ export function buildMaOverview({ fetchJson, now = new Date() }) {
 /** Spec live-qase-tabs: every case in Qase project OLS. */
 // live-qase-tabs R3a: OLS "automated" = custom field 97 "Automation Status" is "2" (Automated).
 const AUTOMATION_STATUS_FIELD = 97
-const automationStatusAutomated = c => (c.custom_fields || []).some(f => Number(f.id) === AUTOMATION_STATUS_FIELD && String(f.value) === '2')
+export const automationStatusAutomated = c => (c.custom_fields || []).some(f => Number(f.id) === AUTOMATION_STATUS_FIELD && String(f.value) === '2')
 export function buildOlsOverview({ fetchJson, now = new Date() }) {
   return buildOverview({ fetchJson, now, project: 'OLS', systems: null, automatedIf: automationStatusAutomated, e2eOnly: true })
 }
