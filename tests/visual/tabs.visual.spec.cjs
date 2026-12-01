@@ -34,8 +34,10 @@ const DATA = {
   Pyrite: { // spec docs/sdd/pyrite-tab-pluton R10
     suites: [],
     cases: [...Array(10)].map((_, i) => kase(200 + i, 5, 0, i < 6 ? (i % 4) + 1 : null)).map(isE2E),
-    runs: [{ id: 9, title: 'Pyrite Automate · fixture run', start_time: '2026-11-28T10:00:00+07:00', end_time: '2026-11-28T10:20:00+07:00', cases: [200, 201, 202, 203] }],
-    latestRuns: [{ id: 6, title: 'latest e2e automation testing' }], // K4: no exact title -> empty state
+    runs: [{ id: 9, title: 'Latest E2E Automation Testing', // qase-latest-run-link K7: the run the Pyrite tab counts
+       start_time: '2026-11-28T10:00:00+07:00', end_time: '2026-11-28T10:20:00+07:00', cases: [200, 201, 202, 203] }],
+    // K4: the run-search answer is mocked on its own (not derived from runs) so the matrix keeps one empty-state tab
+    latestRuns: [{ id: 6, title: 'latest e2e automation testing' }],
     results: { 9: [{ case_id: 200, status: 'passed' }, { case_id: 201, status: 'passed' }, { case_id: 202, status: 'failed' }, { case_id: 203, status: 'blocked' }] },
   },
 }

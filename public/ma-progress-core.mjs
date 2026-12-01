@@ -158,14 +158,15 @@ export function buildOlsOverview({ fetchJson, now = new Date() }) {
 
 /** Spec pyrite-tab-pluton R2: every case in Qase project Pyrite. */
 // pyrite-automation-only R1–R5: results only from automated runs; "automated" = id named by a pyrite-qa-e2e test title.
-const PYRITE_AUTOMATED_RUN = /^Pyrite Automate ·/
+// qase-latest-run-link K7 (pluton-ai-agent qase-latest-run L12): the automated run is the one recreated run titled exactly
+// LATEST_RUN_TITLE (defined below, hoisted at call time); the old "Pyrite Automate ·" rounds are deleted by L8.
 export async function buildPyriteOverview({ fetchJson, now = new Date(), automatedIds }) {
   const ids = Promise.resolve(automatedIds).then(list => {
     if (!Array.isArray(list)) throw new Error('Pyrite automated ids: not available')
     return new Set(list.map(Number))
   }, e => { throw new Error('Pyrite automated ids: ' + (e && e.message || e)) })
   ids.catch(() => {}) // awaited below; avoid an unhandled rejection while Qase loads
-  return buildOverview({ fetchJson, now, project: 'Pyrite', systems: null, runFilter: r => PYRITE_AUTOMATED_RUN.test(r.title || ''), automated: ids, e2eOnly: true })
+  return buildOverview({ fetchJson, now, project: 'Pyrite', systems: null, runFilter: r => r.title === LATEST_RUN_TITLE, automated: ids, e2eOnly: true })
 }
 
 // Spec e2e-only R1, R3, R6: Qase custom field 57 "IsE2E" (selectbox "1" Yes, "2" No); no entry or empty = unclassified.
