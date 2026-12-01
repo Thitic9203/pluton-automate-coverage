@@ -91,24 +91,34 @@ test('live R1/R8: OLS tab is computed live, saved under its own key, MA cache un
   assert.equal(store.has('mica-ma-overview'), false)
 })
 
-test('live R16: OLS ticket card reads the published site-data file on every open', async () => {
-  const tickets = { measuredAt: new Date().toISOString(), done: 684, withAutomatedCase: 292, percent: 42.7 }
+// spec docs/sdd/e2e-only R13, R14, R16 (supersedes live-qase-tabs R16: the site-data file is no longer read)
+test('e2e-only R16: OLS ticket card reads /api/ols-tickets on every open, E2E note and Jira scope shown', async () => {
+  const tickets = { measuredAt: new Date().toISOString(), done: 120, withAutomatedCase: 30, percent: 25, unclassified: 0, doneInScope: 684, filters: { automated: 23932, all: 23931 } }
   const { api, content, urls } = load({ view: 'ols', key: 'mica-ols-overview-e2e', stored: null, tickets, live: async () => e2e({ ...sample(4, '2026-10-28T11:00:00.000Z'), project: 'OLS' }) })
   await api.renderOls()
-  assert.match(content.innerHTML, /292 of 684 tickets<\/div>[\s\S]*updated automatically/) // R19: second line
-  assert.doesNotMatch(content.innerHTML, /not live|over 2 h/)
+  const h = content.innerHTML
+  assert.match(h, /30 of 120 tickets<\/div>[\s\S]*updated automatically/) // live-qase-tabs R19: own line
+  assert.match(h, /only Done tickets with at least one E2E \(Yes\) case/)
+  assert.match(h, /684 Done tickets in the Jira scope/)
+  assert.doesNotMatch(h, /ยังไม่จัดประเภท \d+ tickets/)
+  assert.doesNotMatch(h, /over 2 h|site-data/)
   await api.renderOls()
-  assert.equal(urls.filter(u => /site-data\/ols-tickets\.json$/.test(u)).length, 2)
+  assert.equal(urls.filter(u => u === '/api/ols-tickets').length, 2)
+  assert.equal(urls.some(u => /site-data/.test(u)), false)
 })
 
-test('live R16: a stale or missing ticket file says so and shows no number', async () => {
-  const old = { measuredAt: '2026-10-01T00:00:00.000Z', done: 10, withAutomatedCase: 5, percent: 50 }
-  const a = load({ view: 'ols', key: 'mica-ols-overview-e2e', stored: null, tickets: old, live: async () => e2e({ ...sample(4, '2026-10-28T11:00:00.000Z'), project: 'OLS' }) })
+test('e2e-only R13/R17: unclassified tickets shown apart; a failed or malformed figure shows no number', async () => {
+  const withUnc = { measuredAt: new Date().toISOString(), done: 3, withAutomatedCase: 1, percent: 33.3, unclassified: 42, doneInScope: 684 }
+  const a = load({ view: 'ols', key: 'mica-ols-overview-e2e', stored: null, tickets: withUnc, live: async () => e2e({ ...sample(4, '2026-10-28T11:00:00.000Z'), project: 'OLS' }) })
   await a.api.renderOls()
-  assert.match(a.content.innerHTML, /publisher has not reported for over 2 h/)
+  assert.match(a.content.innerHTML, /ยังไม่จัดประเภท 42 tickets/)
   const b = load({ view: 'ols', key: 'mica-ols-overview-e2e', stored: null, tickets: null, live: async () => e2e({ ...sample(4, '2026-10-28T11:00:00.000Z'), project: 'OLS' }) })
   await b.api.renderOls()
   assert.match(b.content.innerHTML, /Ticket figure not available \(HTTP 404\)/)
+  const c = load({ view: 'ols', key: 'mica-ols-overview-e2e', stored: null, tickets: { ...withUnc, unclassified: 'x' }, live: async () => e2e({ ...sample(4, '2026-10-28T11:00:00.000Z'), project: 'OLS' }) })
+  await c.api.renderOls()
+  assert.match(c.content.innerHTML, /Ticket figure not available \(unexpected shape\)/)
+  assert.doesNotMatch(c.content.innerHTML, /33\.3%/)
 })
 
 test('live R10: the top-right pill shows Updated Date and the refresh line', async () => {
@@ -203,7 +213,8 @@ test('live R19: MA scope wording', async () => {
   assert.match(content.innerHTML, /All cases of project MA on Qase\.io/)
 })
 test('live R19: ticket card puts "updated automatically" on its own line', async () => {
-  const tickets = { measuredAt: new Date().toISOString(), done: 684, withAutomatedCase: 292, percent: 42.7 }
+  // e2e-only R13/R14: the figure now always carries unclassified + doneInScope
+  const tickets = { measuredAt: new Date().toISOString(), done: 684, withAutomatedCase: 292, percent: 42.7, unclassified: 0, doneInScope: 700 }
   const { api, content } = load({ view: 'ols', key: 'mica-ols-overview-e2e', stored: null, tickets, live: async () => e2e({ ...sample(4, '2026-10-28T11:00:00.000Z'), project: 'OLS' }) })
   await api.renderOls()
   assert.match(content.innerHTML, /292 of 684 tickets<\/div>\s*<div class="card-sub">updated automatically, measured/)
