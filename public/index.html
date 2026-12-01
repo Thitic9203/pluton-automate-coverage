@@ -1215,10 +1215,7 @@ async function lookupLatestRun(tab, seq, core) {
       if (!res.ok) throw Object.assign(new Error('Qase HTTP ' + res.status), { status: res.status, retryAfter: res.headers.get('Retry-After') })
       return res.json()
     })
-    const j = await get(`/run/${tab.project}?search=${encodeURIComponent(core.LATEST_RUN_TITLE)}&limit=10`)
-    const entities = j && j.result && j.result.entities
-    if (!Array.isArray(entities)) throw new Error('unexpected shape')
-    const run = core.pickLatestRun(entities) // K3: exact title, newest id
+    const run = await core.findLatestRun({ fetchJson: get, project: tab.project }) // K2 paged search, K3 completed first
     next = run ? { seq, status: 'found', run: { ...run, url: core.latestRunUrl(tab.project, run.id) } } : { seq, status: 'none' }
   } catch (e) { next = { seq, status: 'failed', error: e.message } }
   if (seq !== liveSeq[tab.view]) return // a newer render owns the state
@@ -1234,7 +1231,7 @@ function latestRunNote(tab) {
   if (!s || s.status === 'loading') return 'checking Qase…'
   if (s.status === 'found') return `run ${s.run.id} in Qase ${escapeHtml(tab.project)}`
   if (s.status === 'none') return '<span lang="th">ยังไม่มี Latest run</span>' // K4
-  return `could not read from Qase (${escapeHtml(s.error || 'error')}) — no link shown`
+  return `could not read from Qase (${escapeHtml(s.error || 'error')}) — no link shown` // K4: never a stale link
 }
 function fillLatestRun(tab) {
   const slot = document.getElementById('latest-run-slot'), note = document.getElementById('latest-run-note')
@@ -1274,7 +1271,7 @@ async function renderLive(tab, card = null) {
   let d
   try {
     const core = await import('/ma-progress-core.mjs')
-    if (tab.latest) latest = lookupLatestRun(tab, seq, core) // K2: live on every open, beside the numbers
+    if (tab.latest) latest = lookupLatestRun(tab, seq, core) // K2: live on every open; K4a: fills in place, never awaited
     const fetchJson = core.retryable(core.hedged(async path => { // R28 retry · R40 hedge after 4 s
       // no-store: the hedge must not wait behind the browser's cache lock on the same URL
       const res = await fetch('/api/qase' + path, { cache: 'no-store', signal: AbortSignal.timeout(MA_PAGE_TIMEOUT_MS) }) // R29
@@ -1285,7 +1282,6 @@ async function renderLive(tab, card = null) {
     if (!liveValid(tab, d)) throw new Error('unexpected shape')
   } catch (e) {
     await card
-    await latest
     if (tab.latest && !latest && seq === liveSeq[tab.view]) latestRun[tab.view] = { seq, status: 'failed', error: e.message } // core never loaded
     if (activeView !== tab.view || seq !== liveSeq[tab.view]) return
     setLivePill(cached && cached.measuredAt, 'Update failed — showing the last numbers')
@@ -1294,7 +1290,6 @@ async function renderLive(tab, card = null) {
     return
   }
   await card // arrives long before the Qase numbers; awaited so the live paint carries the fresh card
-  await latest // qase-latest-run-link: same for the Latest run lookup (never throws)
   if (activeView !== tab.view || seq !== liveSeq[tab.view]) return
   try { localStorage.setItem(tab.cacheKey, JSON.stringify(d)) } catch {}
   setLivePill(d.measuredAt, 'Refreshes each time you open this tab')

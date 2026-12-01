@@ -53,7 +53,8 @@ const JSDELIVR_VENDOR = { // K8: owner-approved one-time download 1 Dec 2026, fi
   '/npm/chart.js@4.4.1/auto/+esm': 'chart.js-4.4.1-auto-esm.js',
   '/npm/@kurkle/color@0.3.2/+esm': 'kurkle-color-0.3.2-esm.js',
 }
-async function open(pageObj, view) {
+// opts.search(route, url): answers the Latest-run search instead of the fixture; opts.settle=false skips the network-idle wait
+async function open(pageObj, view, opts = {}) {
   // fixed wall clock: the ticket card's 2 h staleness check and the pill time must not depend on when tests run
   await pageObj.clock.setFixedTime(new Date('2026-10-28T16:00:00.000Z'))
   await pageObj.route('https://www.gstatic.com/firebasejs/**/firebase-app.js', r => r.fulfill({ contentType: 'text/javascript', body: APP }))
@@ -69,9 +70,10 @@ async function open(pageObj, view) {
     const [, , , kind, project] = u.pathname.split('/')
     const d = DATA[project]
     const body = kind === 'suite' ? page(d.suites, u) : kind === 'case' ? page(d.cases, u)
-      : kind === 'run' && u.searchParams.has('search') ? page(d.latestRuns || [], u) // qase-latest-run-link K2
+      : kind === 'run' && u.searchParams.has('search') ? (opts.search ? null : page(d.latestRuns || [], u)) // qase-latest-run-link K2
       : kind === 'run' ? page(d.runs, u)
       : kind === 'result' ? page(d.results[u.searchParams.get('run')] || [], u) : { status: false }
+    if (body === null) return opts.search(r, u)
     return r.fulfill({ contentType: 'application/json', body: JSON.stringify(body) })
   })
   // qase-latest-run-link K8 (pluton-ai-agent qase-latest-run L13): Chart.js (same version the page imports) and its one import
@@ -91,6 +93,7 @@ async function open(pageObj, view) {
   await pageObj.goto('/')
   if (view !== 'ma') await pageObj.locator(`.tab[data-view="${view}"]`).click()
   await expect(pageObj.locator('#live-sub')).toHaveText('Refreshes each time you open this tab')
+  if (opts.settle === false) return
   // rule 21: never shoot before every web font face in use has finished loading
   await pageObj.waitForLoadState('networkidle')
   await pageObj.evaluate(async () => {
@@ -198,4 +201,58 @@ test('latest run link: one link after 3 renders, reserved slot height equal in b
   await expect(p.locator('.latest-run-link')).toHaveCount(1)
   await expect(p.locator('[data-latest-slot]')).toHaveCount(1)
   await expect(p.locator('[data-latest-note]')).toHaveCount(1)
+})
+
+// qase-latest-run-link K4 (review M3): every failed lookup shows no link and says so; never stuck on "checking Qase…"
+const FAILS = {
+  'HTTP 503': (r) => r.fulfill({ status: 503, contentType: 'application/json', body: '{"status":false}' }),
+  'HTTP 429': (r) => r.fulfill({ status: 429, headers: { 'Retry-After': '1' }, contentType: 'application/json', body: '{"status":false}' }),
+  'status false': (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ status: false, errorMessage: 'Project not found' }) }),
+  'wrong shape': (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ status: true, result: { total: 1, entities: 'Latest E2E Automation Testing' } }) }),
+}
+for (const [name, answer] of Object.entries(FAILS)) {
+  test(`latest run lookup fails (${name}): no link, notes say it could not read`, async ({ page: p }) => {
+    await p.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
+    await p.setViewportSize({ width: 1440, height: 900 })
+    await open(p, 'ols', { search: answer, settle: false })
+    const note = p.locator('[data-latest-note]')
+    await expect(note).toHaveText(/^could not read from Qase \(.+\) — no link shown$/, { timeout: 15000 })
+    await expect(p.locator('.latest-run-link')).toHaveCount(0)
+    await expect(p.locator('[data-latest-slot]')).toHaveCount(1)
+    expect(await p.locator('[data-latest-slot]').evaluate(el => getComputedStyle(el).minHeight)).toBe('44px')
+  })
+}
+
+test('latest run lookup: a link from an earlier open never survives a failed lookup', async ({ page: p }) => {
+  let fail = false
+  const search = (r, u) => fail ? FAILS['HTTP 503'](r)
+    : r.fulfill({ contentType: 'application/json', body: JSON.stringify({ status: true, result: { total: 1, filtered: 1, entities: [{ id: 31, title: 'Latest E2E Automation Testing', end_time: '2026-10-28 10:00:00' }] } }) })
+  await p.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
+  await p.setViewportSize({ width: 1440, height: 900 })
+  await open(p, 'ols', { search, settle: false })
+  await expect(p.locator('.latest-run-link')).toHaveAttribute('href', 'https://app.qase.io/run/OLS/dashboard/31')
+  fail = true
+  await p.locator('.tab[data-view="pyrite"]').click()
+  await p.locator('.tab[data-view="ols"]').click()
+  await expect(p.locator('.latest-run-link')).toHaveCount(0) // the cached repaint starts from "checking", not the old link
+  await expect(p.locator('[data-latest-note]')).toHaveText(/^could not read from Qase \(Qase HTTP 503\)/, { timeout: 15000 })
+  await expect(p.locator('.latest-run-link')).toHaveCount(0)
+})
+
+// review M2 (tab-load-5s R7): the numbers never wait for the lookup; the link fills the reserved slot later, nothing moves
+test('latest run lookup: a slow answer does not hold the numbers, then fills in place', async ({ page: p }) => {
+  let release
+  const held = new Promise(r => { release = r })
+  const search = async r => { await held; return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ status: true, result: { total: 1, filtered: 1, entities: [{ id: 31, title: 'Latest E2E Automation Testing', end_time: '2026-10-28 10:00:00' }] } }) }) }
+  await p.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
+  await p.setViewportSize({ width: 1440, height: 900 })
+  await open(p, 'ols', { search, settle: false }) // returns once the live numbers are painted
+  await expect(p.locator('.ols-cards .card').first()).toContainText('10')
+  await expect(p.locator('[data-latest-note]')).toHaveText('checking Qase…')
+  await expect(p.locator('.latest-run-link')).toHaveCount(0)
+  const before = await p.locator('.ols-cards').evaluate(el => el.getBoundingClientRect().top)
+  release()
+  await expect(p.locator('.latest-run-link')).toHaveCount(1)
+  await expect(p.locator('[data-latest-note]')).toHaveText('run 31 in Qase OLS')
+  expect(await p.locator('.ols-cards').evaluate(el => el.getBoundingClientRect().top)).toBe(before)
 })
