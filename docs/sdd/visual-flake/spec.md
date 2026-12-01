@@ -32,3 +32,12 @@ Source: owner 2026-11-28 ("Do this task here: แก้ visual suite ภาพ�
 - Remaining timeouts (locator.click / toHaveText at 30 s) were measured only while the Mac's load average was 13–16 on
   8 cores (other sessions' runs; suite took 1.1–1.5 min instead of 46 s). On the same code with load ~3:
   `--repeat-each 5` 95/95 three times in a row. No timeout or retry was raised. Run the gate on a quiet machine.
+
+## Revision 3 (2026-12-01)
+
+- Seen on the e2e-only branch: `page.goto` timed out at 30 s waiting for `load` (1 of 38, `--repeat-each=2`) while the Mac's
+  load average was 105 on 8 cores. The page's module script still imported Chart.js live from cdn.jsdelivr.net, so every
+  `load` waited on that network fetch (the last unrouted CDN request; fonts, GSAP and axe are already local).
+- **R5**: the Chart.js import (`cdn.jsdelivr.net/npm/chart.js@*`) is answered in the test with a minimal module whose default
+  export is a class with `destroy()`. Chart.js draws only the donut of the hidden `overview` view, which no visual test opens.
+  No timeout, retry or tolerance is raised (R2).
