@@ -8,11 +8,19 @@ This file only maps L7 onto this board. Plan row: `pluton-ai-agent` `docs/sdd/qa
 - **K1** (L7) — On the OLS and Pyrite tabs the board MUST show a link with the text `Latest E2E Automation Testing` to
   `https://app.qase.io/run/<OLS|Pyrite>/dashboard/<id>`, opened in a new tab (`target="_blank" rel="noopener noreferrer"`).
 - **K2** (L7) — The run is looked up live on every open of the tab through the read-only proxy:
-  `GET /api/qase/run/<OLS|Pyrite>?search=Latest%20E2E%20Automation%20Testing&limit=10`. No deploy and no data file.
+  `GET /api/qase/run/<OLS|Pyrite>?search=Latest%20E2E%20Automation%20Testing&limit=100&offset=…`, paged until the answer's
+  `filtered` (else `total`) so the newest id is never cut by a page size (review L2). No deploy and no data file. The
+  proxy caches each GET at the edge for 60 s (live-qase-tabs R13): a run recreated in Qase can take up to 60 s to be
+  linked. Accepted window (review L3), the same one every number on the board already has.
 - **K3** (L7) — Only a run whose `title` is exactly `Latest E2E Automation Testing` counts (Qase `search` is a substring
-  match); with more than one, the newest (highest) id is linked.
+  match). Among those, the newest (highest id) **completed** run (`end_time` set) is linked; only when none is completed,
+  the newest open one (review L1: a round still posting results must not replace the finished run).
 - **K4** (L7) — None found: no link, and the notes row `Latest run` reads `ยังไม่มี Latest run`. A failed lookup shows no
-  link and the notes row says the lookup failed (never a stale or guessed link).
+  link and the notes row says it could not read from Qase (never a stale or guessed link, never stuck on
+  "checking Qase…"): HTTP 5xx (after the usual retries), 429 (after Retry-After retries), `status: false`, or a body whose
+  `result.entities` is not a list or whose count is not a number (review M3).
+- **K4a** (review M2, tab-load-5s R7) — The lookup never delays the numbers: the live numbers (or the load error) paint
+  exactly as before; the link and notes row are filled in place when the lookup answers, in the reserved slot.
 - **K5** (global rule 16/19) — The link slot is reserved in the tab header in every state, so the link appearing never
   moves the layout; tap target >= 44 px; colours from existing tokens in both themes; font size and spacing from the
   existing scale; no horizontal scroll; a repaint never adds a second link.
@@ -27,11 +35,13 @@ This file only maps L7 onto this board. Plan row: `pluton-ai-agent` `docs/sdd/qa
   raised timeout. Root cause measured 1 Dec 2026: `ma @ 390px · dark` failed `page.goto` waiting for `load`; Chart.js was
   the only resource still fetched from the network.
 
+- **K9** (review M1) — Merged together with T7 (owner timing): the Pyrite count (K7) needs the first Latest run that T7 creates.
+
 ## Edge cases
 
 - Lookup returns after a newer render or after the user switched tab: ignored (render sequence).
-- Lookup answers before / after the numbers: the live paint waits for it (like the ticket card); a cached paint shows
-  the reserved, empty slot and fills it in place.
+- Lookup answers before / after the numbers: whichever paint is on screen shows the current lookup state; a later answer
+  fills the slot and notes row in place (K4a), so neither paint waits for the other.
 
 ## Done when
 

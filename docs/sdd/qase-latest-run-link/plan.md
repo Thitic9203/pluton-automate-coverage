@@ -4,8 +4,8 @@ Spec `spec.md` (K1-K6) from `pluton-ai-agent` `docs/sdd/qase-latest-run/spec.md`
 
 ## Files
 
-- `public/ma-progress-core.mjs`: new exports `LATEST_RUN_TITLE`, `pickLatestRun(entities)` (pure, K3) and
-  `latestRunUrl(project, id)`. Additive only.
+- `public/ma-progress-core.mjs`: new exports `LATEST_RUN_TITLE`, `pickLatestRun(entities)` (pure, K3: completed first),
+  `findLatestRun({ fetchJson, project })` (K2 paging + K4 shape checks) and `latestRunUrl(project, id)`. Additive only.
 - `public/index.html`: `latest: true` on the OLS and Pyrite `LIVE_TABS` entries; per-render lookup (K2) through
   `core.retryable`; reserved header slot `.latest-run-slot` (min-height 44 px, own row) and notes row `Latest run`; in-place
   fill with `innerHTML` of the slot (no append, K5).
@@ -21,8 +21,7 @@ Spec `spec.md` (K1-K6) from `pluton-ai-agent` `docs/sdd/qase-latest-run/spec.md`
 ## Options weighed
 
 - Link in the header vs only in the notes row: header (plan.md of L7 "header area"); notes row carries the empty state.
-- Fill when the lookup returns vs wait for it: the live paint waits (cheap, one edge-cached GET); the cached paint fills in
-  place, the slot is reserved so nothing moves.
+- Fill when the lookup returns vs wait for it: fill in place (review M2), never wait; the slot is reserved so nothing moves.
 
 - K7 exact title vs keep both old prefix and L1 title during the move: exact title only (L12 "instead"); the L8 seed run
   carries the newest result per case from the old runs, so nothing is lost once T7 runs. Before T7 the Pyrite tab shows
