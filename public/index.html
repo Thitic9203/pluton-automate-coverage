@@ -361,6 +361,18 @@ body::-webkit-scrollbar { display: none; }
 .ols-note dt { font-weight:500; color:var(--text); }
 .ols-note dl { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:4px 14px; }
 .ols-types { margin-bottom:14px; }
+/* ── E2E criterion card (spec docs/sdd/e2e-only R3, R5, R9) ── */
+.e2e-card { margin-bottom:14px; }
+.e2e-figs { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:10px 14px; margin-bottom:12px; }
+.e2e-fig { min-width:0; }
+.e2e-fig dt { font-size:12px; color:var(--muted); overflow-wrap:anywhere; }
+.e2e-fig dd { font-family:'JetBrains Mono',monospace; font-size:18px; font-weight:500; color:var(--text); margin-top:4px; }
+.e2e-fig dd.e2e-yes { color:var(--green); } .e2e-fig dd.e2e-wait { color:var(--amber); }
+.e2e-note { font-size:12px; color:var(--amber); margin-bottom:10px; overflow-wrap:anywhere; }
+.e2e-rules { display:grid; gap:6px; padding-left:18px; font-size:13px; line-height:1.65; color:var(--text); }
+.e2e-rules li { overflow-wrap:anywhere; }
+.e2e-rules b { font-weight:600; }
+@media (max-width:640px){ .e2e-figs { grid-template-columns:repeat(2, minmax(0,1fr)); } }
 .ols-types-grid { display:grid; grid-template-columns:minmax(0,1fr) repeat(4, minmax(64px, max-content)); column-gap:24px; margin:4px 0 10px; }
 .ols-types-grid.ols-types-5 { grid-template-columns:minmax(0,1fr) repeat(5, minmax(56px, max-content)); }
 .ols-types-head, .ols-types-row { display:contents; }
@@ -1176,12 +1188,12 @@ const LIVE_TABS = {
     source: '<strong>Qase project MA</strong>, suites MICA1 · EvMS · ELMS · CBMS counted together',
   },
   ols: {
-    view: 'ols', cacheKey: 'mica-ols-overview', build: 'buildOlsOverview', project: 'OLS',
+    view: 'ols', cacheKey: 'mica-ols-overview-e2e', build: 'buildOlsOverview', project: 'OLS', e2e: true, // e2e-only R8: new key, old all-cases numbers never shown as E2E
     title: 'OLS · Automation progress', scope: 'All cases of project OLS on Qase.io',
     source: '<strong>Qase project OLS</strong>, every case in the project',
   },
   pyrite: { // spec docs/sdd/pyrite-tab-pluton R2, R3
-    view: 'pyrite', cacheKey: 'pluton-pyrite-overview-v2', build: 'buildPyriteOverview', project: 'Pyrite', args: () => ({ automatedIds: pyriteAutomatedIds() }), // v2: pyrite-automation-only
+    view: 'pyrite', cacheKey: 'pluton-pyrite-overview-e2e', build: 'buildPyriteOverview', project: 'Pyrite', e2e: true, args: () => ({ automatedIds: pyriteAutomatedIds() }), // v2: pyrite-automation-only
     title: 'Pyrite · Automation progress', scope: 'All cases of project Pyrite on Qase.io',
     source: '<strong>Qase project Pyrite</strong>, every case in the project',
   },
@@ -1189,8 +1201,11 @@ const LIVE_TABS = {
 const liveSeq = { ma: 0, ols: 0, pyrite: 0 }
 let olsTicketsHtml = null
 let pyriteTicketsHtml = null
+// e2e-only R1, R3: an E2E tab's numbers carry e2e { yes, no, unclassified, projectTotal } that adds up
+const e2eValid = d => { const e = d && d.e2e; return Boolean(e) && [e.yes, e.no, e.unclassified, e.projectTotal].every(Number.isInteger) && e.yes + e.no + e.unclassified === e.projectTotal && e.yes === d.cases.total }
+const liveValid = (tab, d) => maValid(d) && (!tab.e2e || e2eValid(d))
 function readLiveCache(tab) {
-  try { const d = JSON.parse(localStorage.getItem(tab.cacheKey) || 'null'); return maValid(d) ? d : null } catch { return null }
+  try { const d = JSON.parse(localStorage.getItem(tab.cacheKey) || 'null'); return liveValid(tab, d) ? d : null } catch { return null }
 }
 // live-qase-tabs R10: the top-right pill names the time of the numbers on screen.
 function setLivePill(measuredAt, sub) {
@@ -1224,7 +1239,7 @@ async function renderLive(tab, card = null) {
       return res.json()
     }))
     d = await core[tab.build]({ fetchJson, ...(tab.args ? tab.args() : {}) }) // R26: measuredAt = now
-    if (!maValid(d)) throw new Error('unexpected shape')
+    if (!liveValid(tab, d)) throw new Error('unexpected shape')
   } catch (e) {
     await card
     if (activeView !== tab.view || seq !== liveSeq[tab.view]) return
@@ -1312,7 +1327,7 @@ function paintLive(tab, d, refresh, animate) {
     </div>
     <div class="ols-cards">
       <div class="card">
-        <div class="card-label">Total cases</div>
+        <div class="card-label">${tab.e2e ? 'Total E2E cases' : 'Total cases'}</div>
         <div class="card-value">${n(c.total)}<span class="ols-pct" aria-hidden="true">&nbsp;</span></div>
         <div class="card-sub" aria-hidden="true">&nbsp;</div>
       </div>
@@ -1332,6 +1347,7 @@ function paintLive(tab, d, refresh, animate) {
         <div class="card-sub">no automated test script yet</div>
       </div>
     </div>
+    ${tab.e2e ? e2eCard(d.e2e) : ''}
     <div class="${extra ? 'ols-row' : ''}">
       <div class="chart-card">
         <h3>Case progress</h3>
@@ -1351,11 +1367,34 @@ function paintLive(tab, d, refresh, animate) {
       <dl>
         <dt>Measured</dt><dd>${escapeHtml(formatBkkTime(new Date(d.measuredAt)))}${refresh === 'updating' ? ' <span class="ols-scope ma-refresh">· updating from Qase…</span>' : refresh ? ` <span class="ols-scope ma-refresh">· update ${escapeHtml(refresh)} — showing the last numbers</span>` : ''}</dd>
         <dt>Pass results from</dt><dd>${r ? `latest: ${escapeHtml(r.title || '')} · started ${fmt(r.startedAt)} · completed ${fmt(r.completedAt)} · ${d.runsUsed} completed run${d.runsUsed === 1 ? '' : 's'} used, each case from its newest` : 'no completed run in Qase yet — every automated case reads NOT RUN'}</dd>
-        <dt>Case source</dt><dd>${tab.source}</dd>
+        <dt>Case source</dt><dd>${tab.source}</dd>${tab.e2e ? `
+        <dt>Cases counted</dt><dd>only cases with Qase field “IsE2E” = Yes (${d.e2e.yes} of ${d.e2e.projectTotal}); No and unclassified cases are not counted</dd>` : ''}
         <dt>Qase</dt><dd><a class="ols-report-link" href="https://app.qase.io/project/${tab.project}" target="_blank" rel="noopener noreferrer">Open project ${tab.project} in Qase ↗</a></dd>
       </dl>
     </div>`
   if (animate) animateOls(content)
+}
+
+// Spec e2e-only R3, R5: how a case is chosen as E2E, in plain Thai, plus Yes / No / unclassified counts.
+function e2eCard(e) {
+  const fig = (label, v, cls = '') => `<div class="e2e-fig"><dt>${label}</dt><dd class="${cls}">${v}</dd></div>`
+  return `
+    <section class="chart-card e2e-card" lang="th" aria-labelledby="e2e-h">
+      <h3 id="e2e-h">เกณฑ์คัดเลือกเคส E2E</h3>
+      <dl class="e2e-figs">
+        ${fig('เคส E2E (Yes) ที่นับบนแท็บนี้', e.yes, 'e2e-yes')}
+        ${fig('ไม่ใช่ E2E (No)', e.no)}
+        ${e.unclassified > 0 ? fig('ยังไม่จัดประเภท', e.unclassified, 'e2e-wait') : ''}
+        ${fig('เคสทั้งหมดในโปรเจกต์', e.projectTotal)}
+      </dl>
+      ${e.unclassified > 0 ? `<p class="e2e-note">ยังไม่จัดประเภท ${e.unclassified} จาก ${e.projectTotal} เคส — ยังไม่นับเป็น E2E จนกว่าจะจัดประเภทเสร็จ</p>` : ''}
+      <ul class="e2e-rules">
+        <li><b>นับเป็น E2E (Yes)</b> เมื่อเคสทดสอบกระบวนการทางธุรกิจหนึ่งเรื่องครบตั้งแต่ต้นจนจบ ผ่านระบบที่เชื่อมต่อกันจริง แบบที่ผู้ใช้ทำ ผ่านหน้าจอของผู้ใช้ (นิยาม end-to-end testing ของ ISTQB)</li>
+        <li><b>ไม่นับ (No)</b> เมื่อเคสตรวจแค่รายละเอียดหน้าจอจุดเดียว ข้อความ รูปแบบการแสดงผล การตรวจข้อมูลหรือข้อความแจ้งข้อผิดพลาดข้อเดียว toast หรือ popup การตรวจสิทธิ์ หรือการล็อกอินอย่างเดียว รวมถึงกระบวนการที่ทำผ่าน API อย่างเดียวโดยไม่ผ่านหน้าจอผู้ใช้</li>
+        <li><b>เคสซ้ำ</b> ที่ทำกระบวนการเดียวกันจนได้ผลลัพธ์เดียวกัน ถูกลบออกแล้ว เหลือเฉพาะเคสที่ครบที่สุด</li>
+        <li><b>ใครเป็นคนจัด</b> AI จัดประเภททีละเคส พร้อมเหตุผลหนึ่งบรรทัดในคำอธิบายเคส (บรรทัดท้าย “isE2E: Yes|No — เหตุผล”) ถ้ามีคนตั้งค่าใน Qase เอง ระบบยึดค่าของคนนั้นเสมอ</li>
+      </ul>
+    </section>`
 }
 
 // Spec ma-tabs R35: cases by Qase "Test Case Type" plus Empty; hidden with the reason when a value is unknown.

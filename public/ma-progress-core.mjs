@@ -153,7 +153,7 @@ export function buildMaOverview({ fetchJson, now = new Date() }) {
 const AUTOMATION_STATUS_FIELD = 97
 const automationStatusAutomated = c => (c.custom_fields || []).some(f => Number(f.id) === AUTOMATION_STATUS_FIELD && String(f.value) === '2')
 export function buildOlsOverview({ fetchJson, now = new Date() }) {
-  return buildOverview({ fetchJson, now, project: 'OLS', systems: null, automatedIf: automationStatusAutomated })
+  return buildOverview({ fetchJson, now, project: 'OLS', systems: null, automatedIf: automationStatusAutomated, e2eOnly: true })
 }
 
 /** Spec pyrite-tab-pluton R2: every case in Qase project Pyrite. */
@@ -165,11 +165,22 @@ export async function buildPyriteOverview({ fetchJson, now = new Date(), automat
     return new Set(list.map(Number))
   }, e => { throw new Error('Pyrite automated ids: ' + (e && e.message || e)) })
   ids.catch(() => {}) // awaited below; avoid an unhandled rejection while Qase loads
-  return buildOverview({ fetchJson, now, project: 'Pyrite', systems: null, runFilter: r => PYRITE_AUTOMATED_RUN.test(r.title || ''), automated: ids })
+  return buildOverview({ fetchJson, now, project: 'Pyrite', systems: null, runFilter: r => PYRITE_AUTOMATED_RUN.test(r.title || ''), automated: ids, e2eOnly: true })
+}
+
+// Spec e2e-only R1, R3, R6: Qase custom field 57 "IsE2E" (selectbox "1" Yes, "2" No); no entry or empty = unclassified.
+const E2E_FIELD = 57
+const E2E_VALUES = { 1: 'yes', 2: 'no' }
+function e2eOf(c) {
+  const f = (c.custom_fields || []).find(x => Number(x.id) === E2E_FIELD)
+  const raw = f && f.value !== '' && f.value != null ? String(f.value).trim() : ''
+  if (!raw) return 'unclassified'
+  if (!E2E_VALUES[raw]) throw new Error(`IsE2E value "${raw}" on case ${c.id} is not Yes (1) or No (2)`)
+  return E2E_VALUES[raw]
 }
 
 // Spec live-qase-tabs R2–R4: each case takes its result from the newest completed run that lists it.
-async function buildOverview({ fetchJson: rawFetch, now, project, systems, runFilter = null, automated = null, automatedIf = null }) {
+async function buildOverview({ fetchJson: rawFetch, now, project, systems, runFilter = null, automated = null, automatedIf = null, e2eOnly = false }) {
   const fetchJson = limited(rawFetch, MAX_IN_FLIGHT) // tab-load-5s R4: one in-flight cap for the whole tab load
   const [suites, cases, allRuns] = await Promise.all([ // tab-load-5s R2
     systems ? fetchAll(fetchJson, `/suite/${project}`) : [],
@@ -196,6 +207,13 @@ async function buildOverview({ fetchJson: rawFetch, now, project, systems, runFi
       while (stack.length) { const id = stack.pop(); inSystems.add(id); stack.push(...(children.get(id) || [])) }
     }
     own = cases.filter(c => inSystems.has(c.suite_id))
+  }
+  let e2e // e2e-only R1, R3: OLS and Pyrite count Yes cases only; No and unclassified are counted apart
+  if (e2eOnly) {
+    e2e = { field: E2E_FIELD, yes: 0, no: 0, unclassified: 0, projectTotal: own.length }
+    const kept = []
+    for (const c of own) { const v = e2eOf(c); e2e[v]++; if (v === 'yes') kept.push(c) }
+    own = kept
   }
   const ownIds = new Set(own.map(c => c.id))
 
@@ -269,6 +287,7 @@ async function buildOverview({ fetchJson: rawFetch, now, project, systems, runFi
     cases: { total, passed, notPassed, waiting, passedPercent: pct(passed, total), notPassedPercent: pct(notPassed, total), waitingPercent: pct(waiting, total) },
     breakdown: { failed, skipped, notRun, other },
     types, typesError,
+    ...(e2e ? { e2e } : {}),
     run: latest ? { title: latest.title, startedAt: latest.start_time || null, completedAt: latest.end_time } : null,
   }
 }
