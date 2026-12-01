@@ -14,6 +14,8 @@ export const onAuthStateChanged = (a, cb) => { setTimeout(() => cb({ email: 'thi
 
 // live-qase-tabs R3a: an automated fixture case also carries Automation Status (custom field 97) = Automated
 const kase = (id, suite_id, automation, type) => ({ id, suite_id, automation, custom_fields: [...(type ? [{ id: 4, value: String(type) }] : []), ...(automation === 2 ? [{ id: 97, value: '2' }] : [])] })
+// spec docs/sdd/e2e-only R1, R3: OLS / Pyrite fixtures carry IsE2E (field 57): the last two cases are No and unclassified
+const isE2E = (c, i, all) => i === all.length - 1 ? c : { ...c, custom_fields: [...c.custom_fields, { id: 57, value: i === all.length - 2 ? '2' : '1' }] }
 const DATA = {
   MA: {
     suites: [{ id: 1, title: 'MICA1', parent_id: null }, { id: 2, title: 'EVMS', parent_id: null }],
@@ -23,13 +25,13 @@ const DATA = {
   },
   OLS: {
     suites: [],
-    cases: [...Array(12)].map((_, i) => kase(100 + i, 9, i < 8 ? 2 : 0, i % 3 ? (i % 4) + 1 : null)),
+    cases: [...Array(12)].map((_, i) => kase(100 + i, 9, i < 8 ? 2 : 0, i % 3 ? (i % 4) + 1 : null)).map(isE2E),
     runs: [{ id: 8, title: 'Fixture OLS run', start_time: '2026-10-28T10:00:00+07:00', end_time: '2026-10-28T10:40:00+07:00', cases: [100, 101, 102, 103, 104, 105] }],
     results: { 8: [{ case_id: 100, status: 'passed' }, { case_id: 101, status: 'passed' }, { case_id: 102, status: 'failed' }, { case_id: 103, status: 'skipped' }, { case_id: 104, status: 'passed' }, { case_id: 105, status: 'blocked' }] },
   },
   Pyrite: { // spec docs/sdd/pyrite-tab-pluton R10
     suites: [],
-    cases: [...Array(10)].map((_, i) => kase(200 + i, 5, 0, i < 6 ? (i % 4) + 1 : null)),
+    cases: [...Array(10)].map((_, i) => kase(200 + i, 5, 0, i < 6 ? (i % 4) + 1 : null)).map(isE2E),
     runs: [{ id: 9, title: 'Pyrite Automate · fixture run', start_time: '2026-11-28T10:00:00+07:00', end_time: '2026-11-28T10:20:00+07:00', cases: [200, 201, 202, 203] }],
     results: { 9: [{ case_id: 200, status: 'passed' }, { case_id: 201, status: 'passed' }, { case_id: 202, status: 'failed' }, { case_id: 203, status: 'blocked' }] },
   },
@@ -97,6 +99,21 @@ for (const theme of ['light', 'dark']) {
           document.querySelector('.ols-note dd').textContent = '28/Oct/2026 12:00 PM'
         })
         expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+        // spec docs/sdd/e2e-only R3–R5, R7: criterion text and counts on OLS / Pyrite only; notes row names the filter
+        const crit = p.locator('.e2e-card')
+        if (view === 'ma') await expect(crit).toHaveCount(0)
+        else {
+          await expect(crit).toContainText('เกณฑ์คัดเลือกเคส E2E')
+          await expect(crit).toContainText('ISTQB')
+          await expect(crit).toContainText('API อย่างเดียว')
+          await expect(crit).toContainText('isE2E: Yes|No — เหตุผล')
+          await expect(crit.locator('.e2e-fig')).toHaveCount(4)
+          await expect(crit.locator('.e2e-wait')).toHaveText('1')
+          await expect(p.locator('.ols-note')).toContainText('only cases with Qase field “IsE2E” = Yes')
+          await expect(p.locator('.ols-cards .card').first()).toContainText(view === 'ols' ? '10' : '8')
+          // rule 19: no clipped text in the new card
+          expect(await crit.evaluate(el => [...el.querySelectorAll('dt, dd, li, p, h3')].filter(n => n.scrollWidth > n.clientWidth + 1).length)).toBe(0)
+        }
         // spec docs/sdd/ui-scale-70 R1: whole page at 70%; R3: #app still fills the window height
         expect(await p.evaluate(() => getComputedStyle(document.body).zoom)).toBe('0.7')
         const appH = await p.evaluate(() => document.getElementById('app').getBoundingClientRect().height)
