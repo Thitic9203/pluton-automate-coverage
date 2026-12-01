@@ -151,7 +151,7 @@ export function buildMaOverview({ fetchJson, now = new Date() }) {
 /** Spec live-qase-tabs: every case in Qase project OLS. */
 // live-qase-tabs R3a: OLS "automated" = custom field 97 "Automation Status" is "2" (Automated).
 const AUTOMATION_STATUS_FIELD = 97
-const automationStatusAutomated = c => (c.custom_fields || []).some(f => Number(f.id) === AUTOMATION_STATUS_FIELD && String(f.value) === '2')
+export const automationStatusAutomated = c => (c.custom_fields || []).some(f => Number(f.id) === AUTOMATION_STATUS_FIELD && String(f.value) === '2')
 export function buildOlsOverview({ fetchJson, now = new Date() }) {
   return buildOverview({ fetchJson, now, project: 'OLS', systems: null, automatedIf: automationStatusAutomated, e2eOnly: true })
 }
@@ -171,7 +171,7 @@ export async function buildPyriteOverview({ fetchJson, now = new Date(), automat
 // Spec e2e-only R1, R3, R6: Qase custom field 57 "IsE2E" (selectbox "1" Yes, "2" No); no entry or empty = unclassified.
 const E2E_FIELD = 57
 const E2E_VALUES = { 1: 'yes', 2: 'no' }
-function e2eOf(c) {
+export function e2eOf(c) { // exported for lib/e2e-tickets-core.mjs (e2e-only R11, R17)
   const f = (c.custom_fields || []).find(x => Number(x.id) === E2E_FIELD)
   const raw = f && f.value !== '' && f.value != null ? String(f.value).trim() : ''
   if (!raw) return 'unclassified'

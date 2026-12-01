@@ -42,7 +42,8 @@ Pyrite tabs only. MA is unchanged.
     permission check or plain login on its own, or a process that runs only through API calls (parent E2, E2a, E5b).
   - **R5c** Duplicates of the same process to the same end state were removed; the most complete case is kept (parent E2b).
   - **R5d** The AI classifies each case with a one-line reason kept in the case description, footer
-    `isE2E: Yes|No — <reason>`; a value a person sets in Qase wins and is never overwritten (parent E2, E3).
+    `isE2E: Yes|No — <reason>`; every case is audited every 30 min and a value that does not match the E2 decision is corrected by the AI, whoever set it
+    (parent E9, which supersedes E3; owner 1 Dec 2026 "ไม่ใช่ให้ใครมาปรับก็ได้").
 - **R6** — When a field 57 value is not `"1"`, `"2"` or empty, the tab must fail with the reason (no numbers), the same way
   as an unknown Test Case Type (ma-tabs R35 pattern): a wrong value is never silently dropped.
 - **R7** — The MA tab must not change: no field 57 filter, no unclassified figure, no criterion text.
@@ -53,28 +54,40 @@ Pyrite tabs only. MA is unchanged.
   (owner: "บอกในแดชบอร์ด").
 - **R10** — No new paid service, no new secret, no change to Pages Functions or Jira filters (parent E8, global rule 3).
 
-## Ticket figure — open question (not changed by this spec)
+## Ticket figure (decided 1 Dec 2026)
 
-Parent edge case: "the board ticket figure counts only tickets with at least one Yes case". Today:
+Source: parent spec edge case "the board ticket figure counts only tickets with at least one Yes case", parent E5
+("Unclassified cases are shown as their own count until zero, never as Yes"); decisions relayed by the main thread on the
+owner's approved spec 1 Dec 2026 (Q1 yes, Q2 own count, Q3 computed in this repo). Amends pyrite-tab-pluton R4b/R4c and
+supersedes live-qase-tabs R16 (OLS card no longer reads the ols-qa-e2e `site-data` file).
 
-- Pyrite card = `/api/pyrite-tickets`: Done keys of Jira filter 24025 that a pyrite-qa-e2e test names in a `tickets`
-  annotation; the function rewrites Jira filter 24026 to equal it (pyrite-tab-pluton R4d).
-- OLS card = `ols-tickets.json` on the `site-data` branch, published every 30 min by ols-qa-e2e (live-qase-tabs R16),
-  which also keeps Jira filters 23932 / 23931 equal to it (R20). The OLS figure is computed in another repo.
+Facts used: a case's ticket is its Qase tag. `NCBS-<n>` is the old key of `PYR-<n>` (Jira resolves NCBS-158 to PYR-158,
+read 1 Dec 2026), so a Pyrite tag `NCBS-<n>` counts as `PYR-<n>`. OLS cases use `OLS-<n>` tags.
 
-A ticket ↔ case link exists in Qase (the ticket-key tag, Facts), so no new data source is needed, but these points have no
-source and are for the owner:
-
-- **Q1** Does "only tickets with at least one Yes case" restrict the denominator (Done tickets in scope) too, or only the
-  numerator? Restricting the denominator makes the "all Done tickets in scope" filters (24025, 23931) no longer equal the
-  card unless they are rewritten as key lists too.
-- **Q2** While cases are still unclassified (OLS 774 of 774 today), is a ticket whose cases are all unclassified counted,
-  left out, or shown as its own figure?
-- **Q3** For OLS the change belongs to the ols-qa-e2e publisher (another repo, its own spec); for Pyrite the Pages
-  Function would read every Pyrite case from Qase (24 extra subrequests per uncached call today, under the free 50 limit,
-  growing 1 per 100 cases). Is that route approved?
-
-Until answered, both ticket cards stay as they are and keep their current labels.
+- **R11** — A Done ticket is an *E2E ticket* when at least one Qase case tagged with its key is Yes. The card's denominator
+  `done` MUST count only E2E tickets among the Done tickets in scope (Pyrite: Jira filter 24025; OLS: Jira filter 23931).
+- **R12** — The numerator `withAutomatedCase` MUST count the E2E tickets that have at least one Yes case that is automated by
+  the same rule the tab uses: Pyrite = case id named by a pyrite-qa-e2e test title (pyrite-automation-only R1); OLS = field
+  97 "Automation Status" = Automated (live-qase-tabs R3a). A ticket whose only automated cases are No does not count.
+- **R13** — A Done ticket with no Yes case and at least one unclassified case MUST be returned as `unclassified` and shown on the
+  card as its own count ("ยังไม่จัดประเภท N tickets") while N > 0; it is never in `done` or `withAutomatedCase`. A Done ticket
+  whose cases are all No, or that has no tagged case, is in neither.
+- **R14** — The card MUST say, in one line, that it counts only Done tickets with at least one E2E (Yes) case, so its numbers
+  differ from the Jira filters linked under it (Pyrite 24025, OLS 23931 and 23932, which list the Done scope before the E2E
+  filter). The response also carries `doneInScope` (all Done keys of the scope filter) and the card shows it.
+- **R15** — Pyrite: `/api/pyrite-tickets` computes R11–R13 in the Pages Function, reading every Pyrite case from Qase with the
+  existing `QASE_API_TOKEN` (100 per page, pages in parallel); it keeps the 5-min edge cache and keeps rewriting filter 24026
+  to the numerator keys (pyrite-tab-pluton R4d, so 24026 equals the card's numerator).
+- **R16** — OLS: a new Pages Function `GET /api/ols-tickets` computes the same figure from Jira filter 23931 (`JIRA_BASIC`) and
+  Qase project OLS (`QASE_API_TOKEN`), edge-cached 5 min, GET/HEAD only, `{ measuredAt, done, withAutomatedCase, percent,
+  unclassified, doneInScope, filters: { automated: 23932, all: 23931 } }`. It never writes a Jira filter: 23931/23932 stay
+  owned by the ols-qa-e2e publisher (ols-tickets-publish R7). No change in ols-qa-e2e.
+- **R17** — Fail closed (pyrite-automation-only R5 pattern): when Jira, GitHub or any Qase page cannot be read, or a field 57
+  value is unknown (R6), the function answers non-200 with the reason and no number, and the card shows "Ticket figure not
+  available (<reason>)".
+- **R18** — Subrequests stay under the Cloudflare free limit of 50 per call: Pyrite = Jira pages + 1 GitHub + 2 filter + ceil(cases
+  / 100) Qase pages (28 on 1 Dec 2026: 2,394 cases); OLS = Jira pages (7 for 684 keys) + 8 Qase pages. No new paid service or
+  secret (R10).
 
 ## Edge cases
 
@@ -92,3 +105,5 @@ Until answered, both ticket cards stay as they are and keep their current labels
 - Visual + axe suite green with new baselines for OLS and Pyrite at 390 / 900 / 1440 × light / dark; MA baselines unchanged.
 - Criterion text (R5) present on both tabs; notes row names the filter (R4).
 - PR open to main with OCR delegation coverage recorded; not deployed by this task (owner deploys after review).
+- Ticket figure: unit tests for R11–R13, R17 (tags, NCBS alias, unclassified, all-No, unknown value) and both functions; page tests for
+  the R13/R14 card lines; visual + axe green.

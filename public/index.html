@@ -1254,20 +1254,19 @@ async function renderLive(tab, card = null) {
   setLivePill(d.measuredAt, 'Refreshes each time you open this tab')
   paintLive(tab, d, null, !cached)
 }
-// live-qase-tabs R7: Jira figure, not in Qase — read from the export file and labelled with its own time.
-// live-qase-tabs R16: published every 30 min by ols-qa-e2e (gate:tickets figure) to the site-data branch; no deploy.
-const OLS_TICKETS_URL = 'https://raw.githubusercontent.com/Thitic9203/mica-automate-coverage/site-data/ols-tickets.json'
-const OLS_TICKETS_STALE_MS = 2 * 60 * 60 * 1000
+// e2e-only R11–R17: both ticket cards are computed live by a Pages Function (Jira scope filter × Qase case tags × IsE2E);
+// supersedes live-qase-tabs R7/R16 (the ols-qa-e2e site-data file is no longer read).
 function ticketsShell(automatedFilter, allFilter) {
   return body => `
       <div class="chart-card">
-        <h3>Done tickets with an automated case</h3>
+        <h3>Done tickets with an automated E2E case</h3>
         ${body}
         <a class="ols-report-link ols-filter-link" href="https://skilllane.atlassian.net/issues/?filter=${automatedFilter}" target="_blank" rel="noopener noreferrer">Jira filter: tickets with an automated case ↗</a>
         <a class="ols-report-link ols-filter-link" href="https://skilllane.atlassian.net/issues/?filter=${allFilter}" target="_blank" rel="noopener noreferrer">Jira filter: all Done tickets in scope ↗</a>
       </div>`
 }
-const ticketsValid = t => t && [t.done, t.withAutomatedCase, t.percent].every(Number.isFinite) && t.withAutomatedCase <= t.done && typeof t.measuredAt === 'string'
+const ticketsValid = t => t && [t.done, t.withAutomatedCase, t.percent, t.unclassified, t.doneInScope].every(Number.isFinite)
+  && t.withAutomatedCase <= t.done && t.done + t.unclassified <= t.doneInScope && typeof t.measuredAt === 'string'
 // pyrite-automation-only R1, R2, R5: scripted case ids, read live from pyrite-qa-e2e by the Pages Function.
 async function pyriteAutomatedIds() {
   const res = await fetch('/api/pyrite-automated', { cache: 'no-store' })
@@ -1276,39 +1275,27 @@ async function pyriteAutomatedIds() {
   if (!t || !Array.isArray(t.caseIds) || !t.caseIds.every(Number.isInteger)) throw new Error('unexpected shape')
   return t.caseIds
 }
-// pyrite-tab-pluton R4–R6: computed live by the Pages Function (Jira filter 24025 × tickets annotations), filter 24026 kept equal.
-async function pyriteTicketsCard() {
-  const shell = ticketsShell(24026, 24025)
+async function ticketsCard(url, automatedFilter, allFilter) {
+  const shell = ticketsShell(automatedFilter, allFilter)
   try {
-    const res = await fetch('/api/pyrite-tickets', { cache: 'no-store' })
-    const t = await res.json().catch(() => null)
+    const res = await fetch(url, { cache: 'no-store' })
+    const t = await Promise.resolve().then(() => res.json()).catch(() => null)
     if (!res.ok) throw new Error((t && t.errorMessage) || 'HTTP ' + res.status)
-    if (!ticketsValid(t)) throw new Error('unexpected shape')
+    if (!ticketsValid(t)) throw new Error('unexpected shape') // R17: no number
     return shell(`
         <div class="ols-big">${t.percent}%</div>
         <div class="card-sub">${t.withAutomatedCase} of ${t.done} tickets</div>
-        <div class="card-sub">updated automatically, measured ${escapeHtml(formatBkkTime(new Date(t.measuredAt)))}</div>`)
+        <div class="card-sub">updated automatically, measured ${escapeHtml(formatBkkTime(new Date(t.measuredAt)))}</div>${t.unclassified > 0 ? `
+        <div class="card-sub e2e-note" lang="th">ยังไม่จัดประเภท ${t.unclassified} tickets — ยังไม่นับจนกว่าเคสของ ticket จะจัดประเภทเสร็จ</div>` : ''}
+        <div class="card-sub">Counts only Done tickets with at least one E2E (Yes) case; ${t.doneInScope} Done tickets in the Jira scope, so the Jira filters below show different numbers.</div>`)
   } catch (e) {
     return shell(`<div class="card-sub">Ticket figure not available (${escapeHtml(e.message)}).</div>`)
   }
 }
-async function olsTicketsCard() {
-  const shell = ticketsShell(23932, 23931)
-  try {
-    const res = await fetch(OLS_TICKETS_URL, { cache: 'no-store' })
-    if (!res.ok) throw new Error('HTTP ' + res.status)
-    const t = await res.json()
-    if (!ticketsValid(t)) throw new Error('unexpected shape')
-    const at = new Date(t.measuredAt)
-    const stale = Date.now() - at.getTime() > OLS_TICKETS_STALE_MS ? ' · publisher has not reported for over 2 h' : ''
-    return shell(`
-        <div class="ols-big">${t.percent}%</div>
-        <div class="card-sub">${t.withAutomatedCase} of ${t.done} tickets</div>
-        <div class="card-sub">updated automatically, measured ${escapeHtml(formatBkkTime(at))}${stale}</div>`)
-  } catch (e) {
-    return shell(`<div class="card-sub">Ticket figure not available (${escapeHtml(e.message)}).</div>`)
-  }
-}
+// pyrite-tab-pluton R4–R6 + e2e-only R15: filter 24026 kept equal to the numerator by the Function
+const pyriteTicketsCard = () => ticketsCard('/api/pyrite-tickets', 24026, 24025)
+// e2e-only R16: filters 23932 / 23931 belong to the ols-qa-e2e publisher and are only linked here
+const olsTicketsCard = () => ticketsCard('/api/ols-tickets', 23932, 23931)
 // refresh: 'updating' | 'failed: …' | null (live numbers). animate once per render: the cached paint, or the live one when there was no cache.
 function paintLive(tab, d, refresh, animate) {
   const content = document.getElementById('content')
@@ -1392,7 +1379,7 @@ function e2eCard(e) {
         <li><b>นับเป็น E2E (Yes)</b> เมื่อเคสทดสอบกระบวนการทางธุรกิจหนึ่งเรื่องครบตั้งแต่ต้นจนจบ ผ่านระบบที่เชื่อมต่อกันจริง แบบที่ผู้ใช้ทำ ผ่านหน้าจอของผู้ใช้ (นิยาม end-to-end testing ของ ISTQB)</li>
         <li><b>ไม่นับ (No)</b> เมื่อเคสตรวจแค่รายละเอียดหน้าจอจุดเดียว ข้อความ รูปแบบการแสดงผล การตรวจข้อมูลหรือข้อความแจ้งข้อผิดพลาดข้อเดียว toast หรือ popup การตรวจสิทธิ์ หรือการล็อกอินอย่างเดียว รวมถึงกระบวนการที่ทำผ่าน API อย่างเดียวโดยไม่ผ่านหน้าจอผู้ใช้</li>
         <li><b>เคสซ้ำ</b> ที่ทำกระบวนการเดียวกันจนได้ผลลัพธ์เดียวกัน ถูกลบออกแล้ว เหลือเฉพาะเคสที่ครบที่สุด</li>
-        <li><b>ใครเป็นคนจัด</b> AI จัดประเภททีละเคส พร้อมเหตุผลหนึ่งบรรทัดในคำอธิบายเคส (บรรทัดท้าย “isE2E: Yes|No — เหตุผล”) ถ้ามีคนตั้งค่าใน Qase เอง ระบบยึดค่าของคนนั้นเสมอ</li>
+        <li><b>ใครเป็นคนจัด</b> AI จัดประเภททีละเคส พร้อมเหตุผลหนึ่งบรรทัดในคำอธิบายเคส (บรรทัดท้าย “isE2E: Yes|No — เหตุผล”) ระบบตรวจทุกเคสทุก 30 นาที ถ้าค่าใน Qase ไม่ตรงเกณฑ์ ไม่ว่าใครแก้ AI จะปรับกลับให้ตรงเกณฑ์อัตโนมัติ</li>
       </ul>
     </section>`
 }
