@@ -343,6 +343,9 @@ body::-webkit-scrollbar { display: none; }
 .ols-head { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 14px; margin-bottom:14px; }
 .ols-head h2 { font-size:15px; font-weight:600; letter-spacing:-.01em; }
 .ols-scope { font-size:12px; color:var(--muted); }
+/* spec docs/sdd/qase-latest-run-link K5: the slot is reserved in every state (own row, 44 px), so the link never shifts layout */
+.latest-run-slot { display:flex; align-items:center; flex:1 0 100%; min-height:44px; min-width:0; }
+.latest-run-link { display:inline-flex; align-items:center; min-height:44px; max-width:100%; font-size:14px; overflow-wrap:anywhere; color:var(--teal); } /* --green on --page is 4.4:1 in light; --teal is 5.5:1 */
 .ols-cards { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:10px; margin-bottom:14px; }
 .ols-cards .card { min-width:0; justify-content:flex-start; }
 .ols-cards .card-value > span { display:block; }
@@ -1188,12 +1191,12 @@ const LIVE_TABS = {
     source: '<strong>Qase project MA</strong>, suites MICA1 · EvMS · ELMS · CBMS counted together',
   },
   ols: {
-    view: 'ols', cacheKey: 'mica-ols-overview-e2e', build: 'buildOlsOverview', project: 'OLS', e2e: true, // e2e-only R8: new key, old all-cases numbers never shown as E2E
+    view: 'ols', cacheKey: 'mica-ols-overview-e2e', build: 'buildOlsOverview', project: 'OLS', e2e: true, latest: true, // e2e-only R8: new key, old all-cases numbers never shown as E2E
     title: 'OLS · Automation progress', scope: 'All cases of project OLS on Qase.io',
     source: '<strong>Qase project OLS</strong>, every case in the project',
   },
   pyrite: { // spec docs/sdd/pyrite-tab-pluton R2, R3
-    view: 'pyrite', cacheKey: 'pluton-pyrite-overview-e2e', build: 'buildPyriteOverview', project: 'Pyrite', e2e: true, args: () => ({ automatedIds: pyriteAutomatedIds() }), // v2: pyrite-automation-only
+    view: 'pyrite', cacheKey: 'pluton-pyrite-overview-e2e', build: 'buildPyriteOverview', project: 'Pyrite', e2e: true, latest: true, args: () => ({ automatedIds: pyriteAutomatedIds() }), // v2: pyrite-automation-only
     title: 'Pyrite · Automation progress', scope: 'All cases of project Pyrite on Qase.io',
     source: '<strong>Qase project Pyrite</strong>, every case in the project',
   },
@@ -1201,6 +1204,43 @@ const LIVE_TABS = {
 const liveSeq = { ma: 0, ols: 0, pyrite: 0 }
 let olsTicketsHtml = null
 let pyriteTicketsHtml = null
+// qase-latest-run-link K2: per-tab lookup state of this render { seq, status: 'loading'|'found'|'none'|'failed', run, error }
+const latestRun = { ols: null, pyrite: null }
+// core: the module renderLive already imported (one import site in the live block)
+async function lookupLatestRun(tab, seq, core) {
+  let next
+  try {
+    const get = core.retryable(async path => {
+      const res = await fetch('/api/qase' + path, { cache: 'no-store', signal: AbortSignal.timeout(MA_PAGE_TIMEOUT_MS) })
+      if (!res.ok) throw Object.assign(new Error('Qase HTTP ' + res.status), { status: res.status, retryAfter: res.headers.get('Retry-After') })
+      return res.json()
+    })
+    const j = await get(`/run/${tab.project}?search=${encodeURIComponent(core.LATEST_RUN_TITLE)}&limit=10`)
+    const entities = j && j.result && j.result.entities
+    if (!Array.isArray(entities)) throw new Error('unexpected shape')
+    const run = core.pickLatestRun(entities) // K3: exact title, newest id
+    next = run ? { seq, status: 'found', run: { ...run, url: core.latestRunUrl(tab.project, run.id) } } : { seq, status: 'none' }
+  } catch (e) { next = { seq, status: 'failed', error: e.message } }
+  if (seq !== liveSeq[tab.view]) return // a newer render owns the state
+  latestRun[tab.view] = next
+  if (activeView === tab.view) fillLatestRun(tab) // in place: the slot is replaced, never appended (K5)
+}
+function latestRunHead(tab) {
+  const s = latestRun[tab.view]
+  return s && s.status === 'found' ? `<a class="ols-report-link latest-run-link" href="${escapeHtml(s.run.url)}" target="_blank" rel="noopener noreferrer">Latest E2E Automation Testing ↗</a>` : ''
+}
+function latestRunNote(tab) {
+  const s = latestRun[tab.view]
+  if (!s || s.status === 'loading') return 'checking Qase…'
+  if (s.status === 'found') return `run ${s.run.id} in Qase ${escapeHtml(tab.project)}`
+  if (s.status === 'none') return '<span lang="th">ยังไม่มี Latest run</span>' // K4
+  return `could not read from Qase (${escapeHtml(s.error || 'error')}) — no link shown`
+}
+function fillLatestRun(tab) {
+  const slot = document.getElementById('latest-run-slot'), note = document.getElementById('latest-run-note')
+  if (slot) slot.innerHTML = latestRunHead(tab)
+  if (note) note.innerHTML = latestRunNote(tab)
+}
 // e2e-only R1, R3: an E2E tab's numbers carry e2e { yes, no, unclassified, projectTotal } that adds up
 const e2eValid = d => { const e = d && d.e2e; return Boolean(e) && [e.yes, e.no, e.unclassified, e.projectTotal].every(Number.isInteger) && e.yes + e.no + e.unclassified === e.projectTotal && e.yes === d.cases.total }
 const liveValid = (tab, d) => maValid(d) && (!tab.e2e || e2eValid(d))
@@ -1225,6 +1265,8 @@ function renderPyrite() {
 async function renderLive(tab, card = null) {
   const content = document.getElementById('content')
   const seq = ++liveSeq[tab.view]
+  let latest = null
+  if (tab.latest) latestRun[tab.view] = { seq, status: 'loading' }
   const cached = readLiveCache(tab)
   if (cached) paintLive(tab, cached, 'updating', true)
   else content.innerHTML = `<div class="loading"><div class="spinner"></div> Loading Qase ${tab.project}…</div>` // R27
@@ -1232,6 +1274,7 @@ async function renderLive(tab, card = null) {
   let d
   try {
     const core = await import('/ma-progress-core.mjs')
+    if (tab.latest) latest = lookupLatestRun(tab, seq, core) // K2: live on every open, beside the numbers
     const fetchJson = core.retryable(core.hedged(async path => { // R28 retry · R40 hedge after 4 s
       // no-store: the hedge must not wait behind the browser's cache lock on the same URL
       const res = await fetch('/api/qase' + path, { cache: 'no-store', signal: AbortSignal.timeout(MA_PAGE_TIMEOUT_MS) }) // R29
@@ -1242,6 +1285,8 @@ async function renderLive(tab, card = null) {
     if (!liveValid(tab, d)) throw new Error('unexpected shape')
   } catch (e) {
     await card
+    await latest
+    if (tab.latest && !latest && seq === liveSeq[tab.view]) latestRun[tab.view] = { seq, status: 'failed', error: e.message } // core never loaded
     if (activeView !== tab.view || seq !== liveSeq[tab.view]) return
     setLivePill(cached && cached.measuredAt, 'Update failed — showing the last numbers')
     if (cached) { paintLive(tab, cached, 'failed: ' + e.message, false); return }
@@ -1249,6 +1294,7 @@ async function renderLive(tab, card = null) {
     return
   }
   await card // arrives long before the Qase numbers; awaited so the live paint carries the fresh card
+  await latest // qase-latest-run-link: same for the Latest run lookup (never throws)
   if (activeView !== tab.view || seq !== liveSeq[tab.view]) return
   try { localStorage.setItem(tab.cacheKey, JSON.stringify(d)) } catch {}
   setLivePill(d.measuredAt, 'Refreshes each time you open this tab')
@@ -1323,7 +1369,8 @@ function paintLive(tab, d, refresh, animate) {
   content.innerHTML = `
     <div class="ols-head">
       <h2>${tab.title}</h2>
-      <span class="ols-scope">${tab.scope}</span>
+      <span class="ols-scope">${tab.scope}</span>${tab.latest ? `
+      <div class="latest-run-slot" id="latest-run-slot" data-latest-slot>${latestRunHead(tab)}</div>` : ''}
     </div>
     <div class="ols-cards">
       <div class="card">
@@ -1369,7 +1416,8 @@ function paintLive(tab, d, refresh, animate) {
         <dt>Pass results from</dt><dd>${r ? `latest: ${escapeHtml(r.title || '')} · started ${fmt(r.startedAt)} · completed ${fmt(r.completedAt)} · ${d.runsUsed} completed run${d.runsUsed === 1 ? '' : 's'} used, each case from its newest` : 'no completed run in Qase yet — every automated case reads NOT RUN'}</dd>
         <dt>Case source</dt><dd>${tab.source}</dd>${tab.e2e ? `
         <dt>Cases counted</dt><dd>only cases with Qase field “IsE2E” = Yes (${d.e2e.yes} of ${d.e2e.projectTotal}); No and unclassified cases are not counted</dd>` : ''}
-        <dt>Qase</dt><dd><a class="ols-report-link" href="https://app.qase.io/project/${tab.project}" target="_blank" rel="noopener noreferrer">Open project ${tab.project} in Qase ↗</a></dd>
+${tab.latest ? `        <dt>Latest run</dt><dd id="latest-run-note" data-latest-note>${latestRunNote(tab)}</dd>
+` : ''}        <dt>Qase</dt><dd><a class="ols-report-link" href="https://app.qase.io/project/${tab.project}" target="_blank" rel="noopener noreferrer">Open project ${tab.project} in Qase ↗</a></dd>
       </dl>
     </div>`
   if (animate) animateOls(content)

@@ -311,3 +311,21 @@ export function hedged(fetchJson, afterMs = 4000) {
     timer = setTimeout(() => { if (!done) { timer = 'fired'; attempt() } }, afterMs)
   })
 }
+
+// Spec docs/sdd/qase-latest-run-link K1, K3 (pluton-ai-agent docs/sdd/qase-latest-run L7): the one recreated run per
+// project. Qase `search` is a substring match, so the exact title is checked here; several -> the newest (highest) id.
+export const LATEST_RUN_TITLE = 'Latest E2E Automation Testing'
+export function pickLatestRun(entities) {
+  if (!Array.isArray(entities)) return null
+  let best = null
+  for (const r of entities) {
+    if (!r || r.title !== LATEST_RUN_TITLE || !Number.isInteger(r.id) || r.id <= 0) continue
+    if (!best || r.id > best.id) best = { id: r.id, title: r.title }
+  }
+  return best
+}
+const LATEST_RUN_PROJECTS = new Set(['OLS', 'Pyrite'])
+export function latestRunUrl(project, id) {
+  if (!LATEST_RUN_PROJECTS.has(project) || !Number.isInteger(id) || id <= 0) throw new Error('latestRunUrl: bad project or id')
+  return `https://app.qase.io/run/${project}/dashboard/${id}`
+}

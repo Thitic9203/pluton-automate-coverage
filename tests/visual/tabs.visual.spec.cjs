@@ -27,12 +27,15 @@ const DATA = {
     suites: [],
     cases: [...Array(12)].map((_, i) => kase(100 + i, 9, i < 8 ? 2 : 0, i % 3 ? (i % 4) + 1 : null)).map(isE2E),
     runs: [{ id: 8, title: 'Fixture OLS run', start_time: '2026-10-28T10:00:00+07:00', end_time: '2026-10-28T10:40:00+07:00', cases: [100, 101, 102, 103, 104, 105] }],
+    // qase-latest-run-link K3: two exact titles (newest id 31 wins) and one near title that must be ignored
+    latestRuns: [{ id: 17, title: 'Latest E2E Automation Testing' }, { id: 40, title: 'Latest E2E Automation Testing (copy)' }, { id: 31, title: 'Latest E2E Automation Testing' }],
     results: { 8: [{ case_id: 100, status: 'passed' }, { case_id: 101, status: 'passed' }, { case_id: 102, status: 'failed' }, { case_id: 103, status: 'skipped' }, { case_id: 104, status: 'passed' }, { case_id: 105, status: 'blocked' }] },
   },
   Pyrite: { // spec docs/sdd/pyrite-tab-pluton R10
     suites: [],
     cases: [...Array(10)].map((_, i) => kase(200 + i, 5, 0, i < 6 ? (i % 4) + 1 : null)).map(isE2E),
     runs: [{ id: 9, title: 'Pyrite Automate · fixture run', start_time: '2026-11-28T10:00:00+07:00', end_time: '2026-11-28T10:20:00+07:00', cases: [200, 201, 202, 203] }],
+    latestRuns: [{ id: 6, title: 'latest e2e automation testing' }], // K4: no exact title -> empty state
     results: { 9: [{ case_id: 200, status: 'passed' }, { case_id: 201, status: 'passed' }, { case_id: 202, status: 'failed' }, { case_id: 203, status: 'blocked' }] },
   },
 }
@@ -59,7 +62,9 @@ async function open(pageObj, view) {
     const u = new URL(r.request().url())
     const [, , , kind, project] = u.pathname.split('/')
     const d = DATA[project]
-    const body = kind === 'suite' ? page(d.suites, u) : kind === 'case' ? page(d.cases, u) : kind === 'run' ? page(d.runs, u)
+    const body = kind === 'suite' ? page(d.suites, u) : kind === 'case' ? page(d.cases, u)
+      : kind === 'run' && u.searchParams.has('search') ? page(d.latestRuns || [], u) // qase-latest-run-link K2
+      : kind === 'run' ? page(d.runs, u)
       : kind === 'result' ? page(d.results[u.searchParams.get('run')] || [], u) : { status: false }
     return r.fulfill({ contentType: 'application/json', body: JSON.stringify(body) })
   })
@@ -114,6 +119,26 @@ for (const theme of ['light', 'dark']) {
           // rule 19: no clipped text in the new card
           expect(await crit.evaluate(el => [...el.querySelectorAll('dt, dd, li, p, h3')].filter(n => n.scrollWidth > n.clientWidth + 1).length)).toBe(0)
         }
+        // spec docs/sdd/qase-latest-run-link K1, K4, K5: OLS links the newest exact-title run; Pyrite shows the empty state
+        const link = p.locator('.latest-run-link'), slot = p.locator('[data-latest-slot]'), note = p.locator('[data-latest-note]')
+        if (view === 'ma') { await expect(slot).toHaveCount(0); await expect(note).toHaveCount(0) }
+        else {
+          await expect(slot).toHaveCount(1)
+          expect(await slot.evaluate(el => getComputedStyle(el).minHeight)).toBe('44px')
+          if (view === 'ols') {
+            await expect(link).toHaveCount(1)
+            await expect(link).toHaveText('Latest E2E Automation Testing ↗')
+            await expect(link).toHaveAttribute('href', 'https://app.qase.io/run/OLS/dashboard/31')
+            await expect(link).toHaveAttribute('target', '_blank')
+            await expect(link).toHaveAttribute('rel', /noopener/)
+            expect(await link.evaluate(el => getComputedStyle(el).minHeight)).toBe('44px')
+            expect(await link.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+            await expect(note).toHaveText('run 31 in Qase OLS')
+          } else {
+            await expect(link).toHaveCount(0)
+            await expect(note).toHaveText('ยังไม่มี Latest run')
+          }
+        }
         // spec docs/sdd/ui-scale-70 R1: whole page at 70%; R3: #app still fills the window height
         expect(await p.evaluate(() => getComputedStyle(document.body).zoom)).toBe('0.7')
         const appH = await p.evaluate(() => document.getElementById('app').getBoundingClientRect().height)
@@ -140,4 +165,25 @@ test('theme toggle: choice beats the system and survives reload', async ({ page:
   await expect(p.locator('#theme-btn')).toHaveAttribute('aria-pressed', 'true')
   await p.reload()
   await expect(p.locator('html')).toHaveAttribute('data-theme', 'dark')
+})
+
+// qase-latest-run-link K5: repaints replace the slot, never add a second link; empty and filled slots are the same height
+test('latest run link: one link after 3 renders, reserved slot height equal in both states', async ({ page: p }) => {
+  await p.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
+  await p.setViewportSize({ width: 390, height: 900 })
+  await open(p, 'ols')
+  const slotH = () => p.locator('[data-latest-slot]').evaluate(el => el.getBoundingClientRect().height)
+  const filled = await slotH()
+  for (let i = 0; i < 2; i++) {
+    await p.locator('.tab[data-view="pyrite"]').click()
+    await expect(p.locator('[data-latest-note]')).toHaveText('ยังไม่มี Latest run')
+    await p.evaluate(() => document.fonts.ready)
+    expect(await slotH()).toBe(filled)
+    await p.locator('.tab[data-view="ols"]').click()
+    await expect(p.locator('[data-latest-note]')).toHaveText('run 31 in Qase OLS')
+  }
+  await expect(p.locator('#live-sub')).toHaveText('Refreshes each time you open this tab')
+  await expect(p.locator('.latest-run-link')).toHaveCount(1)
+  await expect(p.locator('[data-latest-slot]')).toHaveCount(1)
+  await expect(p.locator('[data-latest-note]')).toHaveCount(1)
 })
