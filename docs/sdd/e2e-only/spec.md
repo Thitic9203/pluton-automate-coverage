@@ -42,7 +42,8 @@ Pyrite tabs only. MA is unchanged.
     permission check or plain login on its own, or a process that runs only through API calls (parent E2, E2a, E5b).
   - **R5c** Duplicates of the same process to the same end state were removed; the most complete case is kept (parent E2b).
   - **R5d** The AI classifies each case with a one-line reason kept in the case description, footer
-    `isE2E: Yes|No — <reason>`; a value a person sets in Qase wins and is never overwritten (parent E2, E3).
+    `isE2E: Yes|No — <reason>`; every case is audited every 30 min and a value that does not match the E2 decision is corrected by the AI, whoever set it
+    (parent E9, which supersedes E3; owner 1 Dec 2026 "ไม่ใช่ให้ใครมาปรับก็ได้").
 - **R6** — When a field 57 value is not `"1"`, `"2"` or empty, the tab must fail with the reason (no numbers), the same way
   as an unknown Test Case Type (ma-tabs R35 pattern): a wrong value is never silently dropped.
 - **R7** — The MA tab must not change: no field 57 filter, no unclassified figure, no criterion text.
