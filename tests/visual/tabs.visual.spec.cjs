@@ -49,6 +49,10 @@ const page = (all, u) => {
 const fs = require('fs'), path = require('path')
 const FONT_DIR = path.join(__dirname, 'fonts')
 const FONT_CSS = fs.readFileSync(path.join(FONT_DIR, 'fonts.css'), 'utf8')
+const JSDELIVR_VENDOR = { // K8: owner-approved one-time download 1 Dec 2026, files as jsDelivr served them
+  '/npm/chart.js@4.4.1/auto/+esm': 'chart.js-4.4.1-auto-esm.js',
+  '/npm/@kurkle/color@0.3.2/+esm': 'kurkle-color-0.3.2-esm.js',
+}
 async function open(pageObj, view) {
   // fixed wall clock: the ticket card's 2 h staleness check and the pill time must not depend on when tests run
   await pageObj.clock.setFixedTime(new Date('2026-10-28T16:00:00.000Z'))
@@ -69,6 +73,12 @@ async function open(pageObj, view) {
       : kind === 'run' ? page(d.runs, u)
       : kind === 'result' ? page(d.results[u.searchParams.get('run')] || [], u) : { status: false }
     return r.fulfill({ contentType: 'application/json', body: JSON.stringify(body) })
+  })
+  // qase-latest-run-link K8 (pluton-ai-agent qase-latest-run L13): Chart.js (same version the page imports) and its one import
+  // are served from tests/visual/vendor; any other jsdelivr request is aborted, so no shot waits on the CDN
+  await pageObj.route('https://cdn.jsdelivr.net/**', r => {
+    const file = JSDELIVR_VENDOR[new URL(r.request().url()).pathname]
+    return file ? r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(__dirname, 'vendor', file)) }) : r.abort()
   })
   // visual-flake R3: GSAP is a no-op under reduced motion (index.html motion guard), so it is not fetched from the CDN
   await pageObj.route('https://cdnjs.cloudflare.com/ajax/libs/gsap/**', r => r.fulfill({ contentType: 'text/javascript', body: '' }))
