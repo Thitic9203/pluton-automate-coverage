@@ -3,7 +3,7 @@
 ## Deployment
 
 - **Platform: Cloudflare Pages** — NOT Netlify
-- **Manual deploy** — no git auto-deploy configured
+- **Auto-deploy on merge to main** — `.github/workflows/deploy.yml` (pluton-ai-agent e2e-only-cases E11, T14): unit tests, then the same wrangler command below; repo secrets `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` set by the owner. The command below is still the manual fallback
 - Deploy command: `wrangler pages deploy public/ --project-name pluton-automate-coverage --branch main` (spec docs/sdd/pyrite-tab-pluton R8; run from the repo root so `functions/` and `lib/` are bundled)
 - Old project `mica-automate-coverage` serves only `redirect/_redirects` (301 to the new host): `wrangler pages deploy redirect/ --project-name mica-automate-coverage --branch main`
 - Pages secrets on `pluton-automate-coverage` (set by the owner): `QASE_API_TOKEN`, `JIRA_BASIC` (`email:token`), `GITHUB_TOKEN` (read-only contents of pyrite-qa-e2e)
