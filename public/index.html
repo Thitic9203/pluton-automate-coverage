@@ -1391,7 +1391,6 @@ function paintLive(tab, d, refresh, animate) {
       </div>
       ${extra}
     </div>
-    ${maTypesCard(d, n)}
     <div class="chart-card ols-note">
       <dl>
         <dt>Measured</dt><dd>${escapeHtml(formatBkkTime(new Date(d.measuredAt)))}${refresh === 'updating' ? ' <span class="ols-scope ma-refresh">· updating from Qase…</span>' : refresh ? ` <span class="ols-scope ma-refresh">· update ${escapeHtml(refresh)} — showing the last numbers</span>` : ''}</dd>
@@ -1413,9 +1412,7 @@ function e2eCard(e) {
       <h3 id="e2e-h">เกณฑ์คัดเลือกเคส E2E</h3>
       <dl class="e2e-figs">
         ${fig('เคส E2E (Yes) ที่นับบนแท็บนี้', e.yes, 'e2e-yes')}
-        ${fig('ไม่ใช่ E2E (No)', e.no)}
         ${e.unclassified > 0 ? fig('ยังไม่จัดประเภท', e.unclassified, 'e2e-wait') : ''}
-        ${fig('เคสทั้งหมดในโปรเจกต์', e.projectTotal)}
       </dl>
       ${e.unclassified > 0 ? `<p class="e2e-note">ยังไม่จัดประเภท ${e.unclassified} จาก ${e.projectTotal} เคส — ยังไม่นับเป็น E2E จนกว่าจะจัดประเภทเสร็จ</p>` : ''}
       <ul class="e2e-rules">
