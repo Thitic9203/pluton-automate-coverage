@@ -59,12 +59,13 @@ async function open(pageObj, view, opts = {}) {
   await pageObj.clock.setFixedTime(new Date('2026-10-28T16:00:00.000Z'))
   await pageObj.route('https://www.gstatic.com/firebasejs/**/firebase-app.js', r => r.fulfill({ contentType: 'text/javascript', body: APP }))
   await pageObj.route('https://www.gstatic.com/firebasejs/**/firebase-auth.js', r => r.fulfill({ contentType: 'text/javascript', body: AUTH }))
-  await pageObj.route('https://raw.githubusercontent.com/**/ols-tickets.json', r => r.fulfill({ contentType: 'application/json',
-    body: JSON.stringify({ measuredAt: '2026-10-28T15:31:20.353Z', done: 684, withAutomatedCase: 292, percent: 42.7 }) }))
+  // spec docs/sdd/e2e-only R13, R14, R16: OLS figure from /api/ols-tickets, with unclassified tickets so that line renders
+  await pageObj.route('**/api/ols-tickets', r => r.fulfill({ contentType: 'application/json',
+    body: JSON.stringify({ measuredAt: '2026-10-28T15:31:20.353Z', done: 120, withAutomatedCase: 30, percent: 25, unclassified: 42, doneInScope: 684, filters: { automated: 23932, all: 23931 } }) }))
   await pageObj.route('**/api/pyrite-automated', r => r.fulfill({ contentType: 'application/json', // pyrite-automation-only R2
     body: JSON.stringify({ measuredAt: '2026-11-28T15:00:00.000Z', caseIds: [200, 201, 202, 203, 204] }) }))
   await pageObj.route('**/api/pyrite-tickets', r => r.fulfill({ contentType: 'application/json',
-    body: JSON.stringify({ measuredAt: '2026-10-28T15:40:00.000Z', done: 33, withAutomatedCase: 32, percent: 97, filters: { automated: 24026, all: 24025 } }) }))
+    body: JSON.stringify({ measuredAt: '2026-10-28T15:40:00.000Z', done: 3, withAutomatedCase: 2, percent: 66.7, unclassified: 0, doneInScope: 33, filters: { automated: 24026, all: 24025 } }) }))
   await pageObj.route('**/api/qase/**', r => {
     const u = new URL(r.request().url())
     const [, , , kind, project] = u.pathname.split('/')
@@ -84,6 +85,8 @@ async function open(pageObj, view, opts = {}) {
   })
   // visual-flake R3: GSAP is a no-op under reduced motion (index.html motion guard), so it is not fetched from the CDN
   await pageObj.route('https://cdnjs.cloudflare.com/ajax/libs/gsap/**', r => r.fulfill({ contentType: 'text/javascript', body: '' }))
+  // visual-flake R5: Chart.js draws only the hidden overview donut; no CDN fetch may hold the page's load event
+  await pageObj.route('https://cdn.jsdelivr.net/npm/chart.js@*/**', r => r.fulfill({ contentType: 'text/javascript', body: 'export default class Chart { destroy() {} }' }))
   // spec docs/sdd/visual-flake R1 (rev 2): web fonts come from tests/visual/fonts, never the network
   await pageObj.route('https://fonts.googleapis.com/**', r => r.fulfill({ contentType: 'text/css', body: FONT_CSS }))
   await pageObj.route('https://fonts.gstatic.com/**', r => {
@@ -131,6 +134,11 @@ for (const theme of ['light', 'dark']) {
           await expect(crit.locator('.e2e-wait')).toHaveText('1')
           await expect(p.locator('.ols-note')).toContainText('only cases with Qase field “IsE2E” = Yes')
           await expect(p.locator('.ols-cards .card').first()).toContainText(view === 'ols' ? '10' : '8')
+          // e2e-only R13, R14: the ticket card names the E2E-only scope; OLS fixture has unclassified tickets, Pyrite none
+          const card = p.locator('.chart-card', { hasText: 'Done tickets with an automated E2E case' })
+          await expect(card).toContainText('Counts only Done tickets with at least one E2E (Yes) case')
+          if (view === 'ols') await expect(card).toContainText('ยังไม่จัดประเภท 42 tickets')
+          else await expect(card).not.toContainText('ยังไม่จัดประเภท')
           // rule 19: no clipped text in the new card
           expect(await crit.evaluate(el => [...el.querySelectorAll('dt, dd, li, p, h3')].filter(n => n.scrollWidth > n.clientWidth + 1).length)).toBe(0)
         }
