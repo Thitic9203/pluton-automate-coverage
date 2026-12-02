@@ -234,7 +234,7 @@ test('live R1/R5: OLS overview counts every case in the project, typed by field 
 test('pyrite-tab-pluton R2: Pyrite overview reads Qase project Pyrite, every case', async () => {
   assert.equal(typeof core.buildPyriteOverview, 'function')
   const paths = []
-  const mock = ovMock({ cases: [kase(1, 1, 0, '1'), kase(2, 9, 0, null)].map(yes), runs: [run(3, '2026-11-27 10:00:00', [1], 'Pyrite Automate · fixture')], results: { 3: [{ case_id: 1, status: 'passed' }] } })
+  const mock = ovMock({ cases: [kase(1, 1, 0, '1'), kase(2, 9, 0, null)].map(yes), runs: [run(3, '2026-11-27 10:00:00', [1], 'Latest E2E Automation Testing')], results: { 3: [{ case_id: 1, status: 'passed' }] } })
   const o = await core.buildPyriteOverview({ fetchJson: p => { paths.push(p); return mock(p) }, now: NOW2, automatedIds: [1] }) // pyrite-automation-only
   assert.equal(o.project, 'Pyrite')
   assert.ok(paths.every(p => !/\/(case|run|result|suite)\//.test(p) || /\/(case|run|result|suite)\/Pyrite\b/.test(p)), paths.join(' '))
@@ -312,20 +312,24 @@ test('tab-load-5s R3/R4: planned run results load concurrently (max 8 in flight)
 })
 
 // ── spec docs/sdd/pyrite-automation-only ──
-test('pyrite-automation-only R3/R4: only "Pyrite Automate ·" runs count; scripted case with no result = not run; others = to be automated', async () => {
+// qase-latest-run-link K7 (pluton-ai-agent qase-latest-run L12) replaces the "Pyrite Automate ·" run filter of R3/R4
+test('qase-latest-run L12 + pyrite-automation-only R3/R4: only the "Latest E2E Automation Testing" run counts; scripted case with no result = not run; others = to be automated', async () => {
   const cases = [kase(1, 1, 0), kase(2, 1, 0), kase(3, 1, 0), kase(4, 1, 2)].map(yes)
   const runs = [
     run(10, '2026-11-20 10:00:00', [1, 3], 'PYR-779 manual retest'),
-    run(11, '2026-11-28 20:59:53', [1], 'Pyrite Automate · dev · filter 24024 first round · 28 Nov 2026 20:57'),
+    run(11, '2026-11-28 20:59:53', [1], 'Latest E2E Automation Testing'),
+    run(12, '2026-11-29 09:00:00', [1, 3], 'Pyrite Automate · dev · old round (L8 deletes these)'),
+    run(13, '2026-11-29 10:00:00', [1], 'Latest E2E Automation Testing (copy)'),
   ]
-  const results = { 10: [{ case_id: 1, status: 'failed' }, { case_id: 3, status: 'passed' }], 11: [{ case_id: 1, status: 'passed' }] }
+  const results = { 10: [{ case_id: 1, status: 'failed' }, { case_id: 3, status: 'passed' }], 11: [{ case_id: 1, status: 'passed' }],
+    12: [{ case_id: 1, status: 'failed' }, { case_id: 3, status: 'passed' }], 13: [{ case_id: 1, status: 'failed' }] }
   const resultCalls = []
   const base = ovMock({ cases, runs, results })
   const o = await core.buildPyriteOverview({ fetchJson: p => { if (p.startsWith('/result/')) resultCalls.push(p); return base(p) }, now: NOW2, automatedIds: Promise.resolve([1, 2]) })
   // case 1 passed (automated run), case 2 scripted but not run, case 3 only manual -> to be automated, case 4 automation=2 ignored
   assert.deepEqual([o.cases.passed, o.cases.notPassed, o.cases.waiting], [1, 1, 2])
   assert.equal(o.breakdown.notRun, 1)
-  assert.equal(o.run.title.startsWith('Pyrite Automate ·'), true)
+  assert.equal(o.run.title, 'Latest E2E Automation Testing')
   assert.ok(resultCalls.every(p => /run=11/.test(p)), resultCalls.join(' '))
 })
 
@@ -362,7 +366,7 @@ test('e2e-only R1/R3: OLS counts only IsE2E = Yes; No and unclassified leave eve
 
 test('e2e-only R1: Pyrite counts only IsE2E = Yes, scripted ids and automated runs still apply', async () => {
   const cases = [e2e(1, '1'), e2e(2, '1'), e2e(3, '2'), e2e(4)]
-  const runs = [run(11, '2026-12-01 10:00:00', [1, 3, 4], 'Pyrite Automate · fixture')]
+  const runs = [run(11, '2026-12-01 10:00:00', [1, 3, 4], 'Latest E2E Automation Testing')]
   const results = { 11: [{ case_id: 1, status: 'passed' }, { case_id: 3, status: 'passed' }, { case_id: 4, status: 'failed' }] }
   const o = await core.buildPyriteOverview({ fetchJson: ovMock({ cases, runs, results }), now: NOW2, automatedIds: [1, 2, 3, 4] })
   assert.deepEqual([o.cases.total, o.cases.passed, o.cases.notPassed, o.cases.waiting, o.breakdown.notRun], [2, 1, 1, 0, 1])

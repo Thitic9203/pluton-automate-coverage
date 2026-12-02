@@ -158,14 +158,15 @@ export function buildOlsOverview({ fetchJson, now = new Date() }) {
 
 /** Spec pyrite-tab-pluton R2: every case in Qase project Pyrite. */
 // pyrite-automation-only R1–R5: results only from automated runs; "automated" = id named by a pyrite-qa-e2e test title.
-const PYRITE_AUTOMATED_RUN = /^Pyrite Automate ·/
+// qase-latest-run-link K7 (pluton-ai-agent qase-latest-run L12): the automated run is the one recreated run titled exactly
+// LATEST_RUN_TITLE (defined below, hoisted at call time); the old "Pyrite Automate ·" rounds are deleted by L8.
 export async function buildPyriteOverview({ fetchJson, now = new Date(), automatedIds }) {
   const ids = Promise.resolve(automatedIds).then(list => {
     if (!Array.isArray(list)) throw new Error('Pyrite automated ids: not available')
     return new Set(list.map(Number))
   }, e => { throw new Error('Pyrite automated ids: ' + (e && e.message || e)) })
   ids.catch(() => {}) // awaited below; avoid an unhandled rejection while Qase loads
-  return buildOverview({ fetchJson, now, project: 'Pyrite', systems: null, runFilter: r => PYRITE_AUTOMATED_RUN.test(r.title || ''), automated: ids, e2eOnly: true })
+  return buildOverview({ fetchJson, now, project: 'Pyrite', systems: null, runFilter: r => r.title === LATEST_RUN_TITLE, automated: ids, e2eOnly: true })
 }
 
 // Spec e2e-only R1, R3, R6: Qase custom field 57 "IsE2E" (selectbox "1" Yes, "2" No); no entry or empty = unclassified.
@@ -310,4 +311,40 @@ export function hedged(fetchJson, afterMs = 4000) {
     attempt()
     timer = setTimeout(() => { if (!done) { timer = 'fired'; attempt() } }, afterMs)
   })
+}
+
+// Spec docs/sdd/qase-latest-run-link K1, K3 (pluton-ai-agent docs/sdd/qase-latest-run L7): the one recreated run per
+// project. Qase `search` is a substring match, so the exact title is checked here; several -> the newest (highest) id.
+export const LATEST_RUN_TITLE = 'Latest E2E Automation Testing'
+// Review L1: the newest COMPLETED exact-title run wins; the newest open one only when none is completed.
+export function pickLatestRun(entities) {
+  if (!Array.isArray(entities)) return null
+  let done = null, open = null
+  for (const r of entities) {
+    if (!r || r.title !== LATEST_RUN_TITLE || !Number.isInteger(r.id) || r.id <= 0) continue
+    if (isComplete(r)) { if (!done || r.id > done.id) done = r } else if (!open || r.id > open.id) open = r
+  }
+  const best = done || open
+  return best ? { id: best.id, title: best.title } : null
+}
+const LATEST_RUN_PROJECTS = new Set(['OLS', 'Pyrite'])
+// K2 (review L2): page the run search until its count, so the newest id is never cut by a page size.
+// K4 (review M3): a body that is not a Qase list answer throws; the caller shows no link and says it could not read.
+export async function findLatestRun({ fetchJson, project }) {
+  if (!LATEST_RUN_PROJECTS.has(project)) throw new Error('findLatestRun: bad project')
+  const base = `/run/${project}?search=${encodeURIComponent(LATEST_RUN_TITLE)}`
+  const all = []
+  for (let offset = 0; ; offset += PAGE) {
+    const body = await fetchJson(`${base}&limit=${PAGE}&offset=${offset}`)
+    const res = body && body.status !== false ? body.result : null
+    const count = res ? res.filtered ?? res.total : undefined
+    if (!res || !Array.isArray(res.entities) || !Number.isInteger(count)) throw new Error('Latest run: unexpected Qase answer')
+    all.push(...res.entities)
+    if (!res.entities.length || offset + PAGE >= count) break
+  }
+  return pickLatestRun(all)
+}
+export function latestRunUrl(project, id) {
+  if (!LATEST_RUN_PROJECTS.has(project) || !Number.isInteger(id) || id <= 0) throw new Error('latestRunUrl: bad project or id')
+  return `https://app.qase.io/run/${project}/dashboard/${id}`
 }

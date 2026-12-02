@@ -27,12 +27,17 @@ const DATA = {
     suites: [],
     cases: [...Array(12)].map((_, i) => kase(100 + i, 9, i < 8 ? 2 : 0, i % 3 ? (i % 4) + 1 : null)).map(isE2E),
     runs: [{ id: 8, title: 'Fixture OLS run', start_time: '2026-10-28T10:00:00+07:00', end_time: '2026-10-28T10:40:00+07:00', cases: [100, 101, 102, 103, 104, 105] }],
+    // qase-latest-run-link K3: two exact titles (newest id 31 wins) and one near title that must be ignored
+    latestRuns: [{ id: 17, title: 'Latest E2E Automation Testing' }, { id: 40, title: 'Latest E2E Automation Testing (copy)' }, { id: 31, title: 'Latest E2E Automation Testing' }],
     results: { 8: [{ case_id: 100, status: 'passed' }, { case_id: 101, status: 'passed' }, { case_id: 102, status: 'failed' }, { case_id: 103, status: 'skipped' }, { case_id: 104, status: 'passed' }, { case_id: 105, status: 'blocked' }] },
   },
   Pyrite: { // spec docs/sdd/pyrite-tab-pluton R10
     suites: [],
     cases: [...Array(10)].map((_, i) => kase(200 + i, 5, 0, i < 6 ? (i % 4) + 1 : null)).map(isE2E),
-    runs: [{ id: 9, title: 'Pyrite Automate · fixture run', start_time: '2026-11-28T10:00:00+07:00', end_time: '2026-11-28T10:20:00+07:00', cases: [200, 201, 202, 203] }],
+    runs: [{ id: 9, title: 'Latest E2E Automation Testing', // qase-latest-run-link K7: the run the Pyrite tab counts
+       start_time: '2026-11-28T10:00:00+07:00', end_time: '2026-11-28T10:20:00+07:00', cases: [200, 201, 202, 203] }],
+    // K4: the run-search answer is mocked on its own (not derived from runs) so the matrix keeps one empty-state tab
+    latestRuns: [{ id: 6, title: 'latest e2e automation testing' }],
     results: { 9: [{ case_id: 200, status: 'passed' }, { case_id: 201, status: 'passed' }, { case_id: 202, status: 'failed' }, { case_id: 203, status: 'blocked' }] },
   },
 }
@@ -44,7 +49,12 @@ const page = (all, u) => {
 const fs = require('fs'), path = require('path')
 const FONT_DIR = path.join(__dirname, 'fonts')
 const FONT_CSS = fs.readFileSync(path.join(FONT_DIR, 'fonts.css'), 'utf8')
-async function open(pageObj, view) {
+const JSDELIVR_VENDOR = { // K8: owner-approved one-time download 1 Dec 2026, files as jsDelivr served them
+  '/npm/chart.js@4.4.1/auto/+esm': 'chart.js-4.4.1-auto-esm.js',
+  '/npm/@kurkle/color@0.3.2/+esm': 'kurkle-color-0.3.2-esm.js',
+}
+// opts.search(route, url): answers the Latest-run search instead of the fixture; opts.settle=false skips the network-idle wait
+async function open(pageObj, view, opts = {}) {
   // fixed wall clock: the ticket card's 2 h staleness check and the pill time must not depend on when tests run
   await pageObj.clock.setFixedTime(new Date('2026-10-28T16:00:00.000Z'))
   await pageObj.route('https://www.gstatic.com/firebasejs/**/firebase-app.js', r => r.fulfill({ contentType: 'text/javascript', body: APP }))
@@ -60,9 +70,18 @@ async function open(pageObj, view) {
     const u = new URL(r.request().url())
     const [, , , kind, project] = u.pathname.split('/')
     const d = DATA[project]
-    const body = kind === 'suite' ? page(d.suites, u) : kind === 'case' ? page(d.cases, u) : kind === 'run' ? page(d.runs, u)
+    const body = kind === 'suite' ? page(d.suites, u) : kind === 'case' ? page(d.cases, u)
+      : kind === 'run' && u.searchParams.has('search') ? (opts.search ? null : page(d.latestRuns || [], u)) // qase-latest-run-link K2
+      : kind === 'run' ? page(d.runs, u)
       : kind === 'result' ? page(d.results[u.searchParams.get('run')] || [], u) : { status: false }
+    if (body === null) return opts.search(r, u)
     return r.fulfill({ contentType: 'application/json', body: JSON.stringify(body) })
+  })
+  // qase-latest-run-link K8 (pluton-ai-agent qase-latest-run L13): Chart.js (same version the page imports) and its one import
+  // are served from tests/visual/vendor; any other jsdelivr request is aborted, so no shot waits on the CDN
+  await pageObj.route('https://cdn.jsdelivr.net/**', r => {
+    const file = JSDELIVR_VENDOR[new URL(r.request().url()).pathname]
+    return file ? r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(__dirname, 'vendor', file)) }) : r.abort()
   })
   // visual-flake R3: GSAP is a no-op under reduced motion (index.html motion guard), so it is not fetched from the CDN
   await pageObj.route('https://cdnjs.cloudflare.com/ajax/libs/gsap/**', r => r.fulfill({ contentType: 'text/javascript', body: '' }))
@@ -77,6 +96,7 @@ async function open(pageObj, view) {
   await pageObj.goto('/')
   if (view !== 'ma') await pageObj.locator(`.tab[data-view="${view}"]`).click()
   await expect(pageObj.locator('#live-sub')).toHaveText('Refreshes each time you open this tab')
+  if (opts.settle === false) return
   // rule 21: never shoot before every web font face in use has finished loading
   await pageObj.waitForLoadState('networkidle')
   await pageObj.evaluate(async () => {
@@ -122,6 +142,26 @@ for (const theme of ['light', 'dark']) {
           // rule 19: no clipped text in the new card
           expect(await crit.evaluate(el => [...el.querySelectorAll('dt, dd, li, p, h3')].filter(n => n.scrollWidth > n.clientWidth + 1).length)).toBe(0)
         }
+        // spec docs/sdd/qase-latest-run-link K1, K4, K5: OLS links the newest exact-title run; Pyrite shows the empty state
+        const link = p.locator('.latest-run-link'), slot = p.locator('[data-latest-slot]'), note = p.locator('[data-latest-note]')
+        if (view === 'ma') { await expect(slot).toHaveCount(0); await expect(note).toHaveCount(0) }
+        else {
+          await expect(slot).toHaveCount(1)
+          expect(await slot.evaluate(el => getComputedStyle(el).minHeight)).toBe('44px')
+          if (view === 'ols') {
+            await expect(link).toHaveCount(1)
+            await expect(link).toHaveText('Latest E2E Automation Testing ↗')
+            await expect(link).toHaveAttribute('href', 'https://app.qase.io/run/OLS/dashboard/31')
+            await expect(link).toHaveAttribute('target', '_blank')
+            await expect(link).toHaveAttribute('rel', /noopener/)
+            expect(await link.evaluate(el => getComputedStyle(el).minHeight)).toBe('44px')
+            expect(await link.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+            await expect(note).toHaveText('run 31 in Qase OLS')
+          } else {
+            await expect(link).toHaveCount(0)
+            await expect(note).toHaveText('ยังไม่มี Latest run')
+          }
+        }
         // spec docs/sdd/ui-scale-70 R1: whole page at 70%; R3: #app still fills the window height
         expect(await p.evaluate(() => getComputedStyle(document.body).zoom)).toBe('0.7')
         const appH = await p.evaluate(() => document.getElementById('app').getBoundingClientRect().height)
@@ -148,4 +188,79 @@ test('theme toggle: choice beats the system and survives reload', async ({ page:
   await expect(p.locator('#theme-btn')).toHaveAttribute('aria-pressed', 'true')
   await p.reload()
   await expect(p.locator('html')).toHaveAttribute('data-theme', 'dark')
+})
+
+// qase-latest-run-link K5: repaints replace the slot, never add a second link; empty and filled slots are the same height
+test('latest run link: one link after 3 renders, reserved slot height equal in both states', async ({ page: p }) => {
+  await p.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
+  await p.setViewportSize({ width: 390, height: 900 })
+  await open(p, 'ols')
+  const slotH = () => p.locator('[data-latest-slot]').evaluate(el => el.getBoundingClientRect().height)
+  const filled = await slotH()
+  for (let i = 0; i < 2; i++) {
+    await p.locator('.tab[data-view="pyrite"]').click()
+    await expect(p.locator('[data-latest-note]')).toHaveText('ยังไม่มี Latest run')
+    await p.evaluate(() => document.fonts.ready)
+    expect(await slotH()).toBe(filled)
+    await p.locator('.tab[data-view="ols"]').click()
+    await expect(p.locator('[data-latest-note]')).toHaveText('run 31 in Qase OLS')
+  }
+  await expect(p.locator('#live-sub')).toHaveText('Refreshes each time you open this tab')
+  await expect(p.locator('.latest-run-link')).toHaveCount(1)
+  await expect(p.locator('[data-latest-slot]')).toHaveCount(1)
+  await expect(p.locator('[data-latest-note]')).toHaveCount(1)
+})
+
+// qase-latest-run-link K4 (review M3): every failed lookup shows no link and says so; never stuck on "checking Qase…"
+const FAILS = {
+  'HTTP 503': (r) => r.fulfill({ status: 503, contentType: 'application/json', body: '{"status":false}' }),
+  'HTTP 429': (r) => r.fulfill({ status: 429, headers: { 'Retry-After': '1' }, contentType: 'application/json', body: '{"status":false}' }),
+  'status false': (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ status: false, errorMessage: 'Project not found' }) }),
+  'wrong shape': (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ status: true, result: { total: 1, entities: 'Latest E2E Automation Testing' } }) }),
+}
+for (const [name, answer] of Object.entries(FAILS)) {
+  test(`latest run lookup fails (${name}): no link, notes say it could not read`, async ({ page: p }) => {
+    await p.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
+    await p.setViewportSize({ width: 1440, height: 900 })
+    await open(p, 'ols', { search: answer, settle: false })
+    const note = p.locator('[data-latest-note]')
+    await expect(note).toHaveText(/^could not read from Qase \(.+\) — no link shown$/, { timeout: 15000 })
+    await expect(p.locator('.latest-run-link')).toHaveCount(0)
+    await expect(p.locator('[data-latest-slot]')).toHaveCount(1)
+    expect(await p.locator('[data-latest-slot]').evaluate(el => getComputedStyle(el).minHeight)).toBe('44px')
+  })
+}
+
+test('latest run lookup: a link from an earlier open never survives a failed lookup', async ({ page: p }) => {
+  let fail = false
+  const search = (r, u) => fail ? FAILS['HTTP 503'](r)
+    : r.fulfill({ contentType: 'application/json', body: JSON.stringify({ status: true, result: { total: 1, filtered: 1, entities: [{ id: 31, title: 'Latest E2E Automation Testing', end_time: '2026-10-28 10:00:00' }] } }) })
+  await p.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
+  await p.setViewportSize({ width: 1440, height: 900 })
+  await open(p, 'ols', { search, settle: false })
+  await expect(p.locator('.latest-run-link')).toHaveAttribute('href', 'https://app.qase.io/run/OLS/dashboard/31')
+  fail = true
+  await p.locator('.tab[data-view="pyrite"]').click()
+  await p.locator('.tab[data-view="ols"]').click()
+  await expect(p.locator('.latest-run-link')).toHaveCount(0) // the cached repaint starts from "checking", not the old link
+  await expect(p.locator('[data-latest-note]')).toHaveText(/^could not read from Qase \(Qase HTTP 503\)/, { timeout: 15000 })
+  await expect(p.locator('.latest-run-link')).toHaveCount(0)
+})
+
+// review M2 (tab-load-5s R7): the numbers never wait for the lookup; the link fills the reserved slot later, nothing moves
+test('latest run lookup: a slow answer does not hold the numbers, then fills in place', async ({ page: p }) => {
+  let release
+  const held = new Promise(r => { release = r })
+  const search = async r => { await held; return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ status: true, result: { total: 1, filtered: 1, entities: [{ id: 31, title: 'Latest E2E Automation Testing', end_time: '2026-10-28 10:00:00' }] } }) }) }
+  await p.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
+  await p.setViewportSize({ width: 1440, height: 900 })
+  await open(p, 'ols', { search, settle: false }) // returns once the live numbers are painted
+  await expect(p.locator('.ols-cards .card').first()).toContainText('10')
+  await expect(p.locator('[data-latest-note]')).toHaveText('checking Qase…')
+  await expect(p.locator('.latest-run-link')).toHaveCount(0)
+  const before = await p.locator('.ols-cards').evaluate(el => el.getBoundingClientRect().top)
+  release()
+  await expect(p.locator('.latest-run-link')).toHaveCount(1)
+  await expect(p.locator('[data-latest-note]')).toHaveText('run 31 in Qase OLS')
+  expect(await p.locator('.ols-cards').evaluate(el => el.getBoundingClientRect().top)).toBe(before)
 })
