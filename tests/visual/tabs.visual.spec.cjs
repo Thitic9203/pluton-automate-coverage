@@ -130,7 +130,7 @@ for (const theme of ['light', 'dark']) {
           await expect(crit).toContainText('ISTQB')
           await expect(crit).toContainText('API อย่างเดียว')
           await expect(crit).toContainText('isE2E: Yes|No — เหตุผล')
-          await expect(crit.locator('.e2e-fig')).toHaveCount(4)
+          await expect(crit.locator('.e2e-fig')).toHaveCount(2) // owner 2 Dec 2026: No and project-total figures removed
           await expect(crit.locator('.e2e-wait')).toHaveText('1')
           await expect(p.locator('.ols-note')).toContainText('only cases with Qase field “IsE2E” = Yes')
           await expect(p.locator('.ols-cards .card').first()).toContainText(view === 'ols' ? '10' : '8')
