@@ -35,10 +35,12 @@ OLS Jira filter 23932 publisher (`ols-tickets-publish` in `ols-qa-automate`).
   the same reader as the tab, replacing the test-title read). The unclassified exclusion note is removed.
   The sub line says it counts Done tickets with at least one linked case, any case type. Source: circled card,
   "logic ฟิลเตอร์มาใหม่".
-- **W7** Pyrite filter 24026 stays equal to the new numerator (existing sync, new key set). OLS filters 23931 / 23932
-  stay owned by `ols-tickets-publish` (ols-qa-automate); checked 4 Dec 2026 at origin/main: 23932 is built from every
-  listed Playwright test, non-E2E included (`listEnv` sets `PW_INCLUDE_NON_E2E=1`), with no isE2E filter, so it already
-  matches W6 in scope and is linked unchanged. Source: e2e-only R15/R16, `scripts/lib/ols-tickets.ts`.
+- **W7** The "tickets with an automated case" filter of each card holds exactly the card's numerator keys (inside its
+  scope filter), and its name never says E2E: Pyrite 24026 and OLS 23932 are both rewritten by the card's Function
+  (`syncAutomatedFilter`), which writes only when the JQL or the name differs and fails closed on any error.
+  OLS 23931 (scope) stays owned by `ols-tickets-publish`, which no longer writes 23932 (ols-qa-automate#441), so each
+  filter has one writer. Source: owner 4 Dec 2026 "แก้ filter jira มาด้วย" (amended after the first draft linked 23932
+  unchanged); e2e-only R15/R16.
 - **W8** MICA tab: no Jira filter / ticket card (owner). It gets the same wording rules W1-W5 for whatever sections it
   shows. Source: owner "ต่างหน่อยตรงที่ tab mica จะไม่มีส่วนของ filter jira".
 - **W9** Edge cases: a run with neither title -> "ยังไม่มี Latest run" (K4 unchanged); a failed read -> no number (R17
