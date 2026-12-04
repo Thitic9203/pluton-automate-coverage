@@ -207,19 +207,16 @@ async function buildOverview({ fetchJson: rawFetch, now, project, systems, runFi
     }
     own = cases.filter(c => inSystems.has(c.suite_id))
   }
-  let e2e // e2e-only R1, R3: OLS and Pyrite status block counts Yes cases only; No and unclassified are counted apart
+  let e2e // OLS and Pyrite: the e2e block carries the six numbers; the status block counts every case (qase-latest-run L4, owner 4 Dec 2026)
   if (e2eOnly) {
     // script-prep-flow R17: six numbers over every case — all / Yes / No, each automated (field 97) vs not
     const six = { all: { automated: 0, not: 0 }, yes: { automated: 0, not: 0 }, no: { automated: 0, not: 0 } }
     e2e = { field: E2E_FIELD, yes: 0, no: 0, unclassified: 0, projectTotal: own.length, six }
-    const kept = []
     for (const c of own) {
       const v = e2eOf(c), a = automationStatusAutomated(c) ? 'automated' : 'not'
       e2e[v]++; six.all[a]++
       if (v !== 'unclassified') six[v][a]++
-      if (v === 'yes') kept.push(c)
     }
-    own = kept
   }
   const ownIds = new Set(own.map(c => c.id))
 
