@@ -132,8 +132,8 @@ for (const theme of ['light', 'dark']) {
           await expect(crit).toContainText('isE2E: Yes|No — เหตุผล')
           await expect(crit.locator('.e2e-fig')).toHaveCount(2) // owner 2 Dec 2026: No and project-total figures removed
           await expect(crit.locator('.e2e-wait')).toHaveText('1')
-          await expect(p.locator('.ols-note')).toContainText('only cases with Qase field “IsE2E” = Yes')
-          await expect(p.locator('.ols-cards .card').first()).toContainText(view === 'ols' ? '10' : '8')
+          await expect(p.locator('.ols-note')).toContainText('every case of the project')
+          await expect(p.locator('.ols-cards .card').first()).toContainText(view === 'ols' ? '12' : '10')
           // e2e-only R13, R14: the ticket card names the E2E-only scope; OLS fixture has unclassified tickets, Pyrite none
           const card = p.locator('.chart-card', { hasText: 'Done tickets with an automated E2E case' })
           await expect(card).toContainText('Counts only Done tickets with at least one E2E (Yes) case')
@@ -255,7 +255,7 @@ test('latest run lookup: a slow answer does not hold the numbers, then fills in 
   await p.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
   await p.setViewportSize({ width: 1440, height: 900 })
   await open(p, 'ols', { search, settle: false }) // returns once the live numbers are painted
-  await expect(p.locator('.ols-cards .card').first()).toContainText('10')
+  await expect(p.locator('.ols-cards .card').first()).toContainText('12')
   await expect(p.locator('[data-latest-note]')).toHaveText('checking Qase…')
   await expect(p.locator('.latest-run-link')).toHaveCount(0)
   const before = await p.locator('.ols-cards').evaluate(el => el.getBoundingClientRect().top)
