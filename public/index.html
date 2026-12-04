@@ -366,6 +366,18 @@ body::-webkit-scrollbar { display: none; }
 .ols-types { margin-bottom:14px; }
 /* ── E2E criterion card (spec docs/sdd/e2e-only R3, R5, R9) ── */
 .e2e-card { margin-bottom:14px; }
+/* script-prep-flow R17: six-number card (grid, tokens only; one column on phones) */
+.six-card { margin-bottom:14px; }
+.six-figs { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:12px 20px; }
+.six-fig { min-width:0; }
+.six-fig dt { font-size:12px; color:var(--muted); }
+.six-fig dd { margin:4px 0 0; }
+.six-num { font-family:'JetBrains Mono',monospace; font-size:18px; font-weight:500; color:var(--text); margin-bottom:8px; overflow-wrap:anywhere; }
+.six-pct { font-size:13px; color:var(--green); margin-left:4px; }
+.six-sub { font-size:12px; color:var(--muted); margin-top:6px; }
+.six-note { font-size:12px; color:var(--muted); margin-top:12px; overflow-wrap:anywhere; }
+.six-seg-auto { background:var(--green-v); } .six-seg-not { background:var(--seg-wait); }
+@media (max-width:640px){ .six-figs { grid-template-columns:minmax(0,1fr); } }
 .e2e-figs { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:10px 14px; margin-bottom:12px; }
 .e2e-fig { min-width:0; }
 .e2e-fig dt { font-size:12px; color:var(--muted); overflow-wrap:anywhere; }
@@ -1191,12 +1203,12 @@ const LIVE_TABS = {
     source: '<strong>Qase project MA</strong>, suites MICA1 · EvMS · ELMS · CBMS counted together',
   },
   ols: {
-    view: 'ols', cacheKey: 'mica-ols-overview-e2e', build: 'buildOlsOverview', project: 'OLS', e2e: true, latest: true, // e2e-only R8: new key, old all-cases numbers never shown as E2E
+    view: 'ols', cacheKey: 'pluton-ols-overview-six', build: 'buildOlsOverview', project: 'OLS', e2e: true, latest: true, // script-prep-flow R17: new key (e2e-only R8 pattern), a Yes-only payload never painted as six numbers
     title: 'OLS · Automation progress', scope: 'All cases of project OLS on Qase.io',
     source: '<strong>Qase project OLS</strong>, every case in the project',
   },
   pyrite: { // spec docs/sdd/pyrite-tab-pluton R2, R3
-    view: 'pyrite', cacheKey: 'pluton-pyrite-overview-e2e', build: 'buildPyriteOverview', project: 'Pyrite', e2e: true, latest: true, args: () => ({ automatedIds: pyriteAutomatedIds() }), // v2: pyrite-automation-only
+    view: 'pyrite', cacheKey: 'pluton-pyrite-overview-six', build: 'buildPyriteOverview', project: 'Pyrite', e2e: true, latest: true, // script-prep-flow R17: field 97, no test-title read
     title: 'Pyrite · Automation progress', scope: 'All cases of project Pyrite on Qase.io',
     source: '<strong>Qase project Pyrite</strong>, every case in the project',
   },
@@ -1238,8 +1250,11 @@ function fillLatestRun(tab) {
   if (slot) slot.innerHTML = latestRunHead(tab)
   if (note) note.innerHTML = latestRunNote(tab)
 }
-// e2e-only R1, R3: an E2E tab's numbers carry e2e { yes, no, unclassified, projectTotal } that adds up
-const e2eValid = d => { const e = d && d.e2e; return Boolean(e) && [e.yes, e.no, e.unclassified, e.projectTotal].every(Number.isInteger) && e.yes + e.no + e.unclassified === e.projectTotal && e.yes === d.cases.total }
+// e2e-only R1, R3: an E2E tab's numbers carry e2e { yes, no, unclassified, projectTotal } that adds up;
+// script-prep-flow R17: and e2e.six { all, yes, no } × { automated, not } that matches those totals
+const pairOk = (p, total) => Boolean(p) && Number.isInteger(p.automated) && Number.isInteger(p.not) && p.automated >= 0 && p.not >= 0 && p.automated + p.not === total
+const sixValid = e => Boolean(e.six) && pairOk(e.six.all, e.projectTotal) && pairOk(e.six.yes, e.yes) && pairOk(e.six.no, e.no)
+const e2eValid = d => { const e = d && d.e2e; return Boolean(e) && [e.yes, e.no, e.unclassified, e.projectTotal].every(Number.isInteger) && e.yes + e.no + e.unclassified === e.projectTotal && e.yes === d.cases.total && sixValid(e) }
 const liveValid = (tab, d) => maValid(d) && (!tab.e2e || e2eValid(d))
 function readLiveCache(tab) {
   try { const d = JSON.parse(localStorage.getItem(tab.cacheKey) || 'null'); return liveValid(tab, d) ? d : null } catch { return null }
@@ -1308,14 +1323,6 @@ function ticketsShell(automatedFilter, allFilter) {
 }
 const ticketsValid = t => t && [t.done, t.withAutomatedCase, t.percent, t.unclassified, t.doneInScope].every(Number.isFinite)
   && t.withAutomatedCase <= t.done && t.done + t.unclassified <= t.doneInScope && typeof t.measuredAt === 'string'
-// pyrite-automation-only R1, R2, R5: scripted case ids, read live from pyrite-qa-e2e by the Pages Function.
-async function pyriteAutomatedIds() {
-  const res = await fetch('/api/pyrite-automated', { cache: 'no-store' })
-  const t = await res.json().catch(() => null)
-  if (!res.ok) throw new Error((t && t.errorMessage) || 'HTTP ' + res.status)
-  if (!t || !Array.isArray(t.caseIds) || !t.caseIds.every(Number.isInteger)) throw new Error('unexpected shape')
-  return t.caseIds
-}
 async function ticketsCard(url, automatedFilter, allFilter) {
   const shell = ticketsShell(automatedFilter, allFilter)
   try {
@@ -1354,6 +1361,7 @@ function paintLive(tab, d, refresh, animate) {
       <span class="ols-scope">${tab.scope}</span>${tab.latest ? `
       <div class="latest-run-slot" id="latest-run-slot" data-latest-slot>${latestRunHead(tab)}</div>` : ''}
     </div>
+    ${tab.e2e ? sixCard(d.e2e) : ''}
     <div class="ols-cards">
       <div class="card">
         <div class="card-label">${tab.e2e ? 'Total E2E cases' : 'Total cases'}</div>
@@ -1396,12 +1404,37 @@ function paintLive(tab, d, refresh, animate) {
         <dt>Measured</dt><dd>${escapeHtml(formatBkkTime(new Date(d.measuredAt)))}${refresh === 'updating' ? ' <span class="ols-scope ma-refresh">· updating from Qase…</span>' : refresh ? ` <span class="ols-scope ma-refresh">· update ${escapeHtml(refresh)} — showing the last numbers</span>` : ''}</dd>
         <dt>Pass results from</dt><dd>${r ? `latest: ${escapeHtml(r.title || '')} · started ${fmt(r.startedAt)} · completed ${fmt(r.completedAt)} · ${d.runsUsed} completed run${d.runsUsed === 1 ? '' : 's'} used, each case from its newest` : 'no completed run in Qase yet — every automated case reads NOT RUN'}</dd>
         <dt>Case source</dt><dd>${tab.source}</dd>${tab.e2e ? `
-        <dt>Cases counted</dt><dd>only cases with Qase field “IsE2E” = Yes (${d.e2e.yes} of ${d.e2e.projectTotal}); No and unclassified cases are not counted</dd>` : ''}
+        <dt>Cases counted</dt><dd>status cards: only cases with Qase field “IsE2E” = Yes (${d.e2e.yes} of ${d.e2e.projectTotal}); No and unclassified cases are not counted there · automation coverage: every case</dd>` : ''}
 ${tab.latest ? `        <dt>Latest run</dt><dd id="latest-run-note" data-latest-note>${latestRunNote(tab)}</dd>
 ` : ''}        <dt>Qase</dt><dd><a class="ols-report-link" href="https://app.qase.io/project/${tab.project}" target="_blank" rel="noopener noreferrer">Open project ${tab.project} in Qase ↗</a></dd>
       </dl>
     </div>`
   if (animate) animateOls(content)
+}
+
+// script-prep-flow R17 (pluton-ai-agent, owner 3 Dec 2026): per project, all cases / IsE2E Yes / IsE2E No, each automated
+// (Qase field 97 holds Automated) vs not, as a bar growing from the left; unclassified shown only while > 0.
+function sixCard(e) {
+  const s = e.six
+  const share = (a, n) => { if (!n) return '0%'; const p = Math.round(a * 100 / n); return a > 0 && p === 0 ? '&lt;1%' : `${p}%` }
+  const fig = (label, p) => {
+    const n = p.automated + p.not
+    const bar = (cls, v) => v > 0 ? `<span class="${cls}" style="flex:${v} 1 0;min-width:6px"></span>` : ''
+    // axe definition-list: a <dl> holds only dt/dd groups, so the bar and the sub line live inside the <dd>
+    return `<div class="six-fig"><dt>${label}</dt><dd><p class="six-num"><span data-count="${p.automated}">${p.automated}</span> / ${n} automated <span class="six-pct">${share(p.automated, n)}</span></p>
+          <div class="ols-bar six-bar" role="img" aria-label="${label}: automated ${p.automated} of ${n}">${bar('six-seg-auto', p.automated)}${bar('six-seg-not', p.not)}</div>
+          <p class="six-sub">automated ${p.automated} · not automated ${p.not}</p></dd></div>`
+  }
+  return `
+    <section class="chart-card six-card" aria-labelledby="six-h">
+      <h3 id="six-h">Automation coverage · every case</h3>
+      <dl class="six-figs">
+        ${fig('All cases', s.all)}
+        ${fig('IsE2E = Yes', s.yes)}
+        ${fig('IsE2E = No', s.no)}
+      </dl>
+      <p class="six-note">Automated = Qase field 97 “Automation Status” is Automated.${e.unclassified > 0 ? ` IsE2E not set on ${e.unclassified} ${e.unclassified === 1 ? 'case' : 'cases'} (counted in All cases only).` : ''}</p>
+    </section>`
 }
 
 // Spec e2e-only R3, R5: how a case is chosen as E2E, in plain Thai, plus Yes / No / unclassified counts.

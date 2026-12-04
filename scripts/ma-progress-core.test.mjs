@@ -180,6 +180,8 @@ import * as core from '../public/ma-progress-core.mjs'
 const run = (id, end, cases, title = 'Run ' + id) => ({ id, title, status: 1, start_time: end, end_time: end, cases })
 // e2e-only R1: OLS and Pyrite count only cases with Qase field 57 "IsE2E" = Yes ("1"); older fixtures are marked Yes
 const yes = c => ({ ...c, custom_fields: [...c.custom_fields, { id: 57, value: '1' }] })
+// script-prep-flow R17: "automated" = field 97 "Automation Status" holds 2, for OLS and Pyrite alike
+const f97 = (c, v = '2') => ({ ...c, custom_fields: [...c.custom_fields, { id: 97, value: v }] })
 
 test('live R2: a case only in an older run keeps that result when the newest run omits it', async () => {
   const cases = [kase(1, 1, 2), kase(2, 3, 2)]
@@ -234,8 +236,8 @@ test('live R1/R5: OLS overview counts every case in the project, typed by field 
 test('pyrite-tab-pluton R2: Pyrite overview reads Qase project Pyrite, every case', async () => {
   assert.equal(typeof core.buildPyriteOverview, 'function')
   const paths = []
-  const mock = ovMock({ cases: [kase(1, 1, 0, '1'), kase(2, 9, 0, null)].map(yes), runs: [run(3, '2026-11-27 10:00:00', [1], 'Latest E2E Automation Testing')], results: { 3: [{ case_id: 1, status: 'passed' }] } })
-  const o = await core.buildPyriteOverview({ fetchJson: p => { paths.push(p); return mock(p) }, now: NOW2, automatedIds: [1] }) // pyrite-automation-only
+  const mock = ovMock({ cases: [f97(kase(1, 1, 0, '1')), kase(2, 9, 0, null)].map(yes), runs: [run(3, '2026-11-27 10:00:00', [1], 'Latest E2E Automation Testing')], results: { 3: [{ case_id: 1, status: 'passed' }] } })
+  const o = await core.buildPyriteOverview({ fetchJson: p => { paths.push(p); return mock(p) }, now: NOW2 }) // script-prep-flow R17: field 97
   assert.equal(o.project, 'Pyrite')
   assert.ok(paths.every(p => !/\/(case|run|result|suite)\//.test(p) || /\/(case|run|result|suite)\/Pyrite\b/.test(p)), paths.join(' '))
   assert.deepEqual([o.cases.total, o.cases.passed, o.cases.notPassed, o.cases.waiting], [2, 1, 0, 1])
@@ -313,8 +315,8 @@ test('tab-load-5s R3/R4: planned run results load concurrently (max 8 in flight)
 
 // ── spec docs/sdd/pyrite-automation-only ──
 // qase-latest-run-link K7 (pluton-ai-agent qase-latest-run L12) replaces the "Pyrite Automate ·" run filter of R3/R4
-test('qase-latest-run L12 + pyrite-automation-only R3/R4: only the "Latest E2E Automation Testing" run counts; scripted case with no result = not run; others = to be automated', async () => {
-  const cases = [kase(1, 1, 0), kase(2, 1, 0), kase(3, 1, 0), kase(4, 1, 2)].map(yes)
+test('qase-latest-run L12 + script-prep-flow R17: only the "Latest E2E Automation Testing" run counts; field-97 case with no result = not run; others = to be automated', async () => {
+  const cases = [f97(kase(1, 1, 0)), f97(kase(2, 1, 0)), kase(3, 1, 0), kase(4, 1, 2)].map(yes)
   const runs = [
     run(10, '2026-11-20 10:00:00', [1, 3], 'PYR-779 manual retest'),
     run(11, '2026-11-28 20:59:53', [1], 'Latest E2E Automation Testing'),
@@ -325,18 +327,41 @@ test('qase-latest-run L12 + pyrite-automation-only R3/R4: only the "Latest E2E A
     12: [{ case_id: 1, status: 'failed' }, { case_id: 3, status: 'passed' }], 13: [{ case_id: 1, status: 'failed' }] }
   const resultCalls = []
   const base = ovMock({ cases, runs, results })
-  const o = await core.buildPyriteOverview({ fetchJson: p => { if (p.startsWith('/result/')) resultCalls.push(p); return base(p) }, now: NOW2, automatedIds: Promise.resolve([1, 2]) })
-  // case 1 passed (automated run), case 2 scripted but not run, case 3 only manual -> to be automated, case 4 automation=2 ignored
+  const o = await core.buildPyriteOverview({ fetchJson: p => { if (p.startsWith('/result/')) resultCalls.push(p); return base(p) }, now: NOW2 })
+  // case 1 passed (automated run), case 2 field 97 Automated but not run, case 3 only manual -> to be automated, case 4 system automation=2 ignored
   assert.deepEqual([o.cases.passed, o.cases.notPassed, o.cases.waiting], [1, 1, 2])
   assert.equal(o.breakdown.notRun, 1)
   assert.equal(o.run.title, 'Latest E2E Automation Testing')
   assert.ok(resultCalls.every(p => /run=11/.test(p)), resultCalls.join(' '))
 })
 
-test('pyrite-automation-only R5: no automated id list -> the build rejects (no partial numbers)', async () => {
-  const base = ovMock({ cases: [kase(1, 1, 0)], runs: [] })
-  await assert.rejects(core.buildPyriteOverview({ fetchJson: base, now: NOW2, automatedIds: Promise.reject(new Error('Pyrite automated ids: HTTP 502')) }), /automated ids/)
-  await assert.rejects(core.buildPyriteOverview({ fetchJson: base, now: NOW2 }), /automated ids/)
+test('script-prep-flow R17: Pyrite "automated" is field 97, the test-title id list is no longer read', async () => {
+  const cases = [f97(kase(1, 1, 0)), kase(2, 1, 0)].map(yes)
+  const o = await core.buildPyriteOverview({ fetchJson: ovMock({ cases, runs: [] }), now: NOW2 }) // no id list argument any more
+  assert.deepEqual([o.cases.total, o.cases.notPassed, o.cases.waiting], [2, 1, 1])
+})
+
+test('script-prep-flow R17: field 97 is read as a list (any entry 2), never a substring', () => {
+  const c = v => ({ custom_fields: [{ id: 97, value: v }] })
+  assert.equal(core.automationStatusAutomated(c('2')), true)
+  assert.equal(core.automationStatusAutomated(c('1,2')), true)
+  assert.equal(core.automationStatusAutomated(c(' 1 , 2 ')), true)
+  assert.equal(core.automationStatusAutomated(c(['1', '2'])), true)
+  assert.equal(core.automationStatusAutomated(c(2)), true)
+  assert.equal(core.automationStatusAutomated(c('12')), false)
+  assert.equal(core.automationStatusAutomated(c('1')), false)
+  assert.equal(core.automationStatusAutomated({ custom_fields: [] }), false)
+})
+
+test('script-prep-flow R17: six numbers per project — all / Yes / No, each automated (field 97) vs not; they add up', async () => {
+  // Yes: 1 auto, 2 auto, 3 not · No: 4 auto, 5 not, 6 not · unclassified: 7 auto, 8 not
+  const cases = [e2e(1, '1', { f97: 1 }), e2e(2, '1', { f97: 1 }), e2e(3, '1'), e2e(4, '2', { f97: 1 }), e2e(5, '2'), e2e(6, '2'), e2e(7, undefined, { f97: 1 }), e2e(8)]
+  for (const build of ['buildOlsOverview', 'buildPyriteOverview']) {
+    const o = await core[build]({ fetchJson: ovMock({ cases }), now: NOW2 })
+    assert.deepEqual(o.e2e.six, { all: { automated: 4, not: 4 }, yes: { automated: 2, not: 1 }, no: { automated: 1, not: 2 } }, build)
+    assert.equal(o.e2e.six.all.automated + o.e2e.six.all.not, o.e2e.projectTotal)
+    assert.equal(o.e2e.unclassified, 2)
+  }
 })
 
 test('live-qase-tabs R3a: OLS reads "Automation Status" custom field 97, not the system automation field', async () => {
@@ -359,7 +384,7 @@ test('e2e-only R1/R3: OLS counts only IsE2E = Yes; No and unclassified leave eve
   const o = await core.buildOlsOverview({ fetchJson: ovMock({ cases, runs, results }), now: NOW2 })
   assert.deepEqual([o.cases.total, o.cases.passed, o.cases.notPassed, o.cases.waiting], [3, 1, 1, 1])
   assert.deepEqual([o.breakdown.failed, o.breakdown.notRun], [0, 1])
-  assert.deepEqual(o.e2e, { field: 57, yes: 3, no: 2, unclassified: 3, projectTotal: 8 })
+  assert.deepEqual(o.e2e, { field: 57, yes: 3, no: 2, unclassified: 3, projectTotal: 8, six: { all: { automated: 5, not: 3 }, yes: { automated: 2, not: 1 }, no: { automated: 2, not: 0 } } })
   assert.equal(o.types.reduce((s, t) => s + t.total, 0), 3)
   assert.deepEqual(o.types.filter(t => t.total).map(t => [t.key, t.total]), [['happyPath', 1], ['failureScenario', 1], ['empty', 1]])
 })
@@ -368,15 +393,15 @@ test('e2e-only R1: Pyrite counts only IsE2E = Yes, scripted ids and automated ru
   const cases = [e2e(1, '1'), e2e(2, '1'), e2e(3, '2'), e2e(4)]
   const runs = [run(11, '2026-12-01 10:00:00', [1, 3, 4], 'Latest E2E Automation Testing')]
   const results = { 11: [{ case_id: 1, status: 'passed' }, { case_id: 3, status: 'passed' }, { case_id: 4, status: 'failed' }] }
-  const o = await core.buildPyriteOverview({ fetchJson: ovMock({ cases, runs, results }), now: NOW2, automatedIds: [1, 2, 3, 4] })
+  const o = await core.buildPyriteOverview({ fetchJson: ovMock({ cases: cases.map(c => f97(c)), runs, results }), now: NOW2 })
   assert.deepEqual([o.cases.total, o.cases.passed, o.cases.notPassed, o.cases.waiting, o.breakdown.notRun], [2, 1, 1, 0, 1])
-  assert.deepEqual(o.e2e, { field: 57, yes: 2, no: 1, unclassified: 1, projectTotal: 4 })
+  assert.deepEqual(o.e2e, { field: 57, yes: 2, no: 1, unclassified: 1, projectTotal: 4, six: { all: { automated: 4, not: 0 }, yes: { automated: 2, not: 0 }, no: { automated: 1, not: 0 } } })
 })
 
 test('e2e-only edge: every case unclassified -> zero E2E total, no run, sum check holds', async () => {
   const o = await core.buildOlsOverview({ fetchJson: ovMock({ cases: [e2e(1), e2e(2)], runs: [run(5, '2026-12-01 10:00:00', [1])], results: { 5: [{ case_id: 1, status: 'passed' }] } }), now: NOW2 })
   assert.deepEqual([o.cases.total, o.cases.passed, o.cases.notPassed, o.cases.waiting], [0, 0, 0, 0])
-  assert.deepEqual(o.e2e, { field: 57, yes: 0, no: 0, unclassified: 2, projectTotal: 2 })
+  assert.deepEqual(o.e2e, { field: 57, yes: 0, no: 0, unclassified: 2, projectTotal: 2, six: { all: { automated: 0, not: 2 }, yes: { automated: 0, not: 0 }, no: { automated: 0, not: 0 } } })
   assert.equal(o.run, null)
 })
 

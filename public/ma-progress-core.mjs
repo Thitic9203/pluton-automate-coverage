@@ -151,22 +151,20 @@ export function buildMaOverview({ fetchJson, now = new Date() }) {
 /** Spec live-qase-tabs: every case in Qase project OLS. */
 // live-qase-tabs R3a: OLS "automated" = custom field 97 "Automation Status" is "2" (Automated).
 const AUTOMATION_STATUS_FIELD = 97
-export const automationStatusAutomated = c => (c.custom_fields || []).some(f => Number(f.id) === AUTOMATION_STATUS_FIELD && String(f.value) === '2')
+// script-prep-flow R8a, R17 (pluton-ai-agent): 97 is a multiselect — read it as a list; automated = any entry is 2 (OLS and Pyrite).
+export const automationStatusAutomated = c => (c.custom_fields || []).some(f => Number(f.id) === AUTOMATION_STATUS_FIELD && f.value != null &&
+  (Array.isArray(f.value) ? f.value : String(f.value).split(',')).some(v => String(v).trim() === '2'))
 export function buildOlsOverview({ fetchJson, now = new Date() }) {
   return buildOverview({ fetchJson, now, project: 'OLS', systems: null, automatedIf: automationStatusAutomated, e2eOnly: true })
 }
 
 /** Spec pyrite-tab-pluton R2: every case in Qase project Pyrite. */
-// pyrite-automation-only R1–R5: results only from automated runs; "automated" = id named by a pyrite-qa-e2e test title.
+// pyrite-automation-only R1–R4: results only from automated runs. script-prep-flow R17 (pluton-ai-agent, owner 3 Dec 2026):
+// "automated" = field 97 for both projects; the pyrite-qa-e2e test-title id list (/api/pyrite-automated) is no longer read.
 // qase-latest-run-link K7 (pluton-ai-agent qase-latest-run L12): the automated run is the one recreated run titled exactly
 // LATEST_RUN_TITLE (defined below, hoisted at call time); the old "Pyrite Automate ·" rounds are deleted by L8.
-export async function buildPyriteOverview({ fetchJson, now = new Date(), automatedIds }) {
-  const ids = Promise.resolve(automatedIds).then(list => {
-    if (!Array.isArray(list)) throw new Error('Pyrite automated ids: not available')
-    return new Set(list.map(Number))
-  }, e => { throw new Error('Pyrite automated ids: ' + (e && e.message || e)) })
-  ids.catch(() => {}) // awaited below; avoid an unhandled rejection while Qase loads
-  return buildOverview({ fetchJson, now, project: 'Pyrite', systems: null, runFilter: r => r.title === LATEST_RUN_TITLE, automated: ids, e2eOnly: true })
+export async function buildPyriteOverview({ fetchJson, now = new Date() }) {
+  return buildOverview({ fetchJson, now, project: 'Pyrite', systems: null, runFilter: r => r.title === LATEST_RUN_TITLE, automatedIf: automationStatusAutomated, e2eOnly: true })
 }
 
 // Spec e2e-only R1, R3, R6: Qase custom field 57 "IsE2E" (selectbox "1" Yes, "2" No); no entry or empty = unclassified.
@@ -209,11 +207,18 @@ async function buildOverview({ fetchJson: rawFetch, now, project, systems, runFi
     }
     own = cases.filter(c => inSystems.has(c.suite_id))
   }
-  let e2e // e2e-only R1, R3: OLS and Pyrite count Yes cases only; No and unclassified are counted apart
+  let e2e // e2e-only R1, R3: OLS and Pyrite status block counts Yes cases only; No and unclassified are counted apart
   if (e2eOnly) {
-    e2e = { field: E2E_FIELD, yes: 0, no: 0, unclassified: 0, projectTotal: own.length }
+    // script-prep-flow R17: six numbers over every case — all / Yes / No, each automated (field 97) vs not
+    const six = { all: { automated: 0, not: 0 }, yes: { automated: 0, not: 0 }, no: { automated: 0, not: 0 } }
+    e2e = { field: E2E_FIELD, yes: 0, no: 0, unclassified: 0, projectTotal: own.length, six }
     const kept = []
-    for (const c of own) { const v = e2eOf(c); e2e[v]++; if (v === 'yes') kept.push(c) }
+    for (const c of own) {
+      const v = e2eOf(c), a = automationStatusAutomated(c) ? 'automated' : 'not'
+      e2e[v]++; six.all[a]++
+      if (v !== 'unclassified') six[v][a]++
+      if (v === 'yes') kept.push(c)
+    }
     own = kept
   }
   const ownIds = new Set(own.map(c => c.id))

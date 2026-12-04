@@ -16,8 +16,11 @@ const sample = (passed, at) => ({
   types: null, typesError: 'x', run: null,
 })
 
-// spec docs/sdd/e2e-only R1, R3, R8: OLS numbers carry the e2e block; key mica-ols-overview-e2e
-const e2e = (d, extra = {}) => ({ ...d, e2e: { field: 57, yes: d.cases.total, no: 0, unclassified: 0, projectTotal: d.cases.total, ...extra } })
+// spec docs/sdd/e2e-only R1, R3, R8 + script-prep-flow R17: OLS numbers carry the e2e block with its six numbers;
+// key pluton-ols-overview-six (renamed so a Yes-only payload is never painted as the six-number one)
+const OLS_KEY = 'pluton-ols-overview-six'
+const sixOf = e => ({ all: { automated: 0, not: e.projectTotal }, yes: { automated: 0, not: e.yes }, no: { automated: 0, not: e.no } })
+const e2e = (d, extra = {}) => { const e = { field: 57, yes: d.cases.total, no: 0, unclassified: 0, projectTotal: d.cases.total, ...extra }; return { ...d, e2e: { ...e, six: extra.six || sixOf(e) } } }
 
 function load({ stored, live, view = 'ma', key = 'mica-ma-overview', tickets = null }) {
   const content = { innerHTML: '', dataset: {} }
@@ -82,19 +85,19 @@ test('R41: an older render that finishes late does not overwrite a newer one', a
 
 // ── spec docs/sdd/live-qase-tabs ──
 test('live R1/R8: OLS tab is computed live, saved under its own key, MA cache untouched', async () => {
-  const { api, content, store } = load({ view: 'ols', key: 'mica-ols-overview-e2e', stored: null, live: async () => e2e({ ...sample(4, '2026-10-28T11:00:00.000Z'), project: 'OLS' }) })
+  const { api, content, store } = load({ view: 'ols', key: OLS_KEY, stored: null, live: async () => e2e({ ...sample(4, '2026-10-28T11:00:00.000Z'), project: 'OLS' }) })
   await api.renderOls()
   assert.match(content.innerHTML, /OLS · Automation progress/)
   assert.match(content.innerHTML, /data-count="4"/)
   assert.match(content.innerHTML, /Qase project OLS/)
-  assert.equal(JSON.parse(store.get('mica-ols-overview-e2e')).cases.passed, 4)
+  assert.equal(JSON.parse(store.get(OLS_KEY)).cases.passed, 4)
   assert.equal(store.has('mica-ma-overview'), false)
 })
 
 // spec docs/sdd/e2e-only R13, R14, R16 (supersedes live-qase-tabs R16: the site-data file is no longer read)
 test('e2e-only R16: OLS ticket card reads /api/ols-tickets on every open, E2E note and Jira scope shown', async () => {
   const tickets = { measuredAt: new Date().toISOString(), done: 120, withAutomatedCase: 30, percent: 25, unclassified: 0, doneInScope: 684, filters: { automated: 23932, all: 23931 } }
-  const { api, content, urls } = load({ view: 'ols', key: 'mica-ols-overview-e2e', stored: null, tickets, live: async () => e2e({ ...sample(4, '2026-10-28T11:00:00.000Z'), project: 'OLS' }) })
+  const { api, content, urls } = load({ view: 'ols', key: OLS_KEY, stored: null, tickets, live: async () => e2e({ ...sample(4, '2026-10-28T11:00:00.000Z'), project: 'OLS' }) })
   await api.renderOls()
   const h = content.innerHTML
   assert.match(h, /30 of 120 tickets<\/div>[\s\S]*updated automatically/) // live-qase-tabs R19: own line
@@ -109,13 +112,13 @@ test('e2e-only R16: OLS ticket card reads /api/ols-tickets on every open, E2E no
 
 test('e2e-only R13/R17: unclassified tickets shown apart; a failed or malformed figure shows no number', async () => {
   const withUnc = { measuredAt: new Date().toISOString(), done: 3, withAutomatedCase: 1, percent: 33.3, unclassified: 42, doneInScope: 684 }
-  const a = load({ view: 'ols', key: 'mica-ols-overview-e2e', stored: null, tickets: withUnc, live: async () => e2e({ ...sample(4, '2026-10-28T11:00:00.000Z'), project: 'OLS' }) })
+  const a = load({ view: 'ols', key: OLS_KEY, stored: null, tickets: withUnc, live: async () => e2e({ ...sample(4, '2026-10-28T11:00:00.000Z'), project: 'OLS' }) })
   await a.api.renderOls()
   assert.match(a.content.innerHTML, /ยังไม่จัดประเภท 42 tickets/)
-  const b = load({ view: 'ols', key: 'mica-ols-overview-e2e', stored: null, tickets: null, live: async () => e2e({ ...sample(4, '2026-10-28T11:00:00.000Z'), project: 'OLS' }) })
+  const b = load({ view: 'ols', key: OLS_KEY, stored: null, tickets: null, live: async () => e2e({ ...sample(4, '2026-10-28T11:00:00.000Z'), project: 'OLS' }) })
   await b.api.renderOls()
   assert.match(b.content.innerHTML, /Ticket figure not available \(HTTP 404\)/)
-  const c = load({ view: 'ols', key: 'mica-ols-overview-e2e', stored: null, tickets: { ...withUnc, unclassified: 'x' }, live: async () => e2e({ ...sample(4, '2026-10-28T11:00:00.000Z'), project: 'OLS' }) })
+  const c = load({ view: 'ols', key: OLS_KEY, stored: null, tickets: { ...withUnc, unclassified: 'x' }, live: async () => e2e({ ...sample(4, '2026-10-28T11:00:00.000Z'), project: 'OLS' }) })
   await c.api.renderOls()
   assert.match(c.content.innerHTML, /Ticket figure not available \(unexpected shape\)/)
   assert.doesNotMatch(c.content.innerHTML, /33\.3%/)
@@ -197,7 +200,7 @@ test('live R19: wording, legend shares, zero sub-statuses hidden', async () => {
   const d = { measuredAt: '2026-10-28T13:00:00.000Z', project: 'OLS', runsUsed: 2,
     cases: { total: 639, passed: 235, notPassed: 199, waiting: 205, passedPercent: 36.8, notPassedPercent: 31.1, waitingPercent: 32.1 },
     breakdown: { failed: 61, skipped: 0, notRun: 80, other: { blocked: 58 } }, types: null, typesError: 'x', run: null }
-  const { api, content } = load({ view: 'ols', key: 'mica-ols-overview-e2e', stored: null, live: async () => e2e(d) })
+  const { api, content } = load({ view: 'ols', key: OLS_KEY, stored: null, live: async () => e2e(d) })
   await api.renderOls()
   const h = content.innerHTML
   assert.match(h, /All cases of project OLS on Qase\.io/)
@@ -215,7 +218,7 @@ test('live R19: MA scope wording', async () => {
 test('live R19: ticket card puts "updated automatically" on its own line', async () => {
   // e2e-only R13/R14: the figure now always carries unclassified + doneInScope
   const tickets = { measuredAt: new Date().toISOString(), done: 684, withAutomatedCase: 292, percent: 42.7, unclassified: 0, doneInScope: 700 }
-  const { api, content } = load({ view: 'ols', key: 'mica-ols-overview-e2e', stored: null, tickets, live: async () => e2e({ ...sample(4, '2026-10-28T11:00:00.000Z'), project: 'OLS' }) })
+  const { api, content } = load({ view: 'ols', key: OLS_KEY, stored: null, tickets, live: async () => e2e({ ...sample(4, '2026-10-28T11:00:00.000Z'), project: 'OLS' }) })
   await api.renderOls()
   assert.match(content.innerHTML, /292 of 684 tickets<\/div>\s*<div class="card-sub">updated automatically, measured/)
 })
@@ -223,7 +226,7 @@ test('live R19: ticket card puts "updated automatically" on its own line', async
 // ── spec docs/sdd/e2e-only ──
 test('e2e-only R3/R4/R5: OLS shows the Thai criterion, the unclassified count and the notes filter', async () => {
   const d = sample(4, '2026-12-01T03:00:00.000Z')
-  const { api, content } = load({ view: 'ols', key: 'mica-ols-overview-e2e', stored: null, live: async () => ({ ...d, project: 'OLS', e2e: { field: 57, yes: 10, no: 3, unclassified: 7, projectTotal: 20 } }) })
+  const { api, content } = load({ view: 'ols', key: OLS_KEY, stored: null, live: async () => ({ ...d, project: 'OLS', e2e: { field: 57, yes: 10, no: 3, unclassified: 7, projectTotal: 20, six: { all: { automated: 6, not: 14 }, yes: { automated: 4, not: 6 }, no: { automated: 1, not: 2 } } } }) })
   await api.renderOls()
   const h = content.innerHTML
   assert.match(h, /เกณฑ์คัดเลือกเคส E2E/)
@@ -235,7 +238,7 @@ test('e2e-only R3/R4/R5: OLS shows the Thai criterion, the unclassified count an
 })
 
 test('e2e-only R3: no unclassified figure once every case is classified', async () => {
-  const { api, content } = load({ view: 'ols', key: 'mica-ols-overview-e2e', stored: null, live: async () => e2e({ ...sample(4, '2026-12-01T03:00:00.000Z'), project: 'OLS' }, { no: 5, projectTotal: 15 }) })
+  const { api, content } = load({ view: 'ols', key: OLS_KEY, stored: null, live: async () => e2e({ ...sample(4, '2026-12-01T03:00:00.000Z'), project: 'OLS' }, { no: 5, projectTotal: 15 }) })
   await api.renderOls()
   assert.doesNotMatch(content.innerHTML, /ยังไม่จัดประเภท/)
   assert.match(content.innerHTML, /เกณฑ์คัดเลือกเคส E2E/)
@@ -243,7 +246,7 @@ test('e2e-only R3: no unclassified figure once every case is classified', async 
 
 test('e2e-only R8: numbers without the e2e block are never painted on OLS (cached or live)', async () => {
   const old = { ...sample(9, '2026-11-30T03:00:00.000Z'), project: 'OLS' }
-  const { api, content } = load({ view: 'ols', key: 'mica-ols-overview-e2e', stored: old, live: async () => old })
+  const { api, content } = load({ view: 'ols', key: OLS_KEY, stored: old, live: async () => old })
   await api.renderOls()
   assert.doesNotMatch(content.innerHTML, /data-count="9"/)
   assert.match(content.innerHTML, /unexpected shape/)
@@ -254,4 +257,51 @@ test('e2e-only R7: MA shows no criterion card and keeps "Total cases"', async ()
   await api.renderMa()
   assert.doesNotMatch(content.innerHTML, /เกณฑ์คัดเลือกเคส E2E/)
   assert.match(content.innerHTML, />Total cases</)
+})
+
+// ---- script-prep-flow R17 (pluton-ai-agent, owner 3 Dec 2026): six numbers per project, above the Yes-only status block ----
+const SIX = { field: 57, yes: 10, no: 3, unclassified: 7, projectTotal: 20, six: { all: { automated: 6, not: 14 }, yes: { automated: 4, not: 6 }, no: { automated: 1, not: 2 } } }
+
+test('script-prep-flow R17: OLS shows all / Yes / No, each automated vs not, above the status cards; unclassified while > 0', async () => {
+  const d = { ...sample(4, '2026-12-03T03:00:00.000Z'), project: 'OLS', e2e: SIX }
+  const { api, content } = load({ view: 'ols', key: OLS_KEY, stored: null, live: async () => d })
+  await api.renderOls()
+  const h = content.innerHTML
+  assert.match(h, /class="chart-card six-card"/)
+  assert.ok(h.indexOf('six-card') < h.indexOf('class="ols-cards"'), 'the six-number card sits above the status block')
+  for (const [label, a, n] of [['All cases', 6, 20], ['IsE2E = Yes', 4, 10], ['IsE2E = No', 1, 3]]) {
+    assert.match(h, new RegExp(`<dt>${label}</dt><dd><p class="six-num"><span data-count="${a}">${a}</span> / ${n} automated`), label)
+  }
+  assert.match(h, /30%/) // 6 of 20
+  assert.match(h, /not automated 14/)
+  assert.match(h, /aria-label="All cases: automated 6 of 20"/)
+  assert.match(h, /IsE2E not set on 7 cases/)
+  assert.match(h, /field 97/)
+  const one = load({ view: 'ols', key: OLS_KEY, stored: null, live: async () => ({ ...d, e2e: { ...SIX, no: 9, unclassified: 1, six: { ...SIX.six, no: { automated: 1, not: 8 } } } }) })
+  await one.api.renderOls()
+  assert.match(one.content.innerHTML, /IsE2E not set on 1 case \(/)
+})
+
+test('script-prep-flow R17: no unclassified line at 0; a share under 1% reads <1%', async () => {
+  const six = { all: { automated: 1, not: 299 }, yes: { automated: 1, not: 9 }, no: { automated: 0, not: 290 } }
+  const d = { ...sample(4, '2026-12-03T03:00:00.000Z'), project: 'OLS', e2e: { field: 57, yes: 10, no: 290, unclassified: 0, projectTotal: 300, six } }
+  const { api, content } = load({ view: 'ols', key: OLS_KEY, stored: null, live: async () => d })
+  await api.renderOls()
+  assert.doesNotMatch(content.innerHTML, /IsE2E not set/)
+  assert.match(content.innerHTML, /&lt;1%/)
+})
+
+test('script-prep-flow R17: numbers without the six block (or that do not add up) are never painted; old key ignored', async () => {
+  const noSix = { ...sample(9, '2026-11-30T03:00:00.000Z'), project: 'OLS', e2e: { field: 57, yes: 8, no: 0, unclassified: 0, projectTotal: 8 } }
+  const a = load({ view: 'ols', key: OLS_KEY, stored: noSix, live: async () => noSix })
+  await a.api.renderOls()
+  assert.doesNotMatch(a.content.innerHTML, /data-count="9"/)
+  assert.match(a.content.innerHTML, /unexpected shape/)
+  const bad = { ...noSix, e2e: { ...noSix.e2e, six: { all: { automated: 1, not: 1 }, yes: { automated: 0, not: 8 }, no: { automated: 0, not: 0 } } } }
+  const b = load({ view: 'ols', key: OLS_KEY, stored: null, live: async () => bad })
+  await b.api.renderOls()
+  assert.match(b.content.innerHTML, /unexpected shape/)
+  const old = load({ view: 'ols', key: 'mica-ols-overview-e2e', stored: e2e({ ...sample(9, '2026-11-30T03:00:00.000Z'), project: 'OLS' }), live: async () => { throw new Error('offline') } })
+  await old.api.renderOls()
+  assert.doesNotMatch(old.content.innerHTML, /data-count="9"/, 'the e2e-only key is not read any more')
 })
