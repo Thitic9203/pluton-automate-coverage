@@ -366,18 +366,31 @@ body::-webkit-scrollbar { display: none; }
 .ols-types { margin-bottom:14px; }
 /* ── E2E criterion card (spec docs/sdd/e2e-only R3, R5, R9) ── */
 .e2e-card { margin-bottom:14px; }
-/* script-prep-flow R17: six-number card (grid, tokens only; one column on phones) */
-.six-card { margin-bottom:14px; }
-.six-figs { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:12px 20px; }
-.six-fig { min-width:0; }
-.six-fig dt { font-size:12px; color:var(--muted); }
-.six-fig dd { margin:4px 0 0; }
-.six-num { font-family:'JetBrains Mono',monospace; font-size:18px; font-weight:500; color:var(--text); margin-bottom:8px; overflow-wrap:anywhere; }
-.six-pct { font-size:13px; color:var(--green); margin-left:4px; }
-.six-sub { font-size:12px; color:var(--muted); margin-top:6px; }
-.six-note { font-size:12px; color:var(--muted); margin-top:12px; overflow-wrap:anywhere; }
-.six-seg-auto { background:var(--green-v); } .six-seg-not { background:var(--seg-wait); }
-@media (max-width:640px){ .six-figs { grid-template-columns:minmax(0,1fr); } }
+/* six-numbers S7-S11: Automate E2E overview (tokens only; hero + rows side by side from 900px, stacked below) */
+.ae-card { margin-bottom:14px; }
+.ae-body { display:grid; grid-template-columns:minmax(0,1fr); gap:20px 32px; }
+@media (min-width:900px){ .ae-body { grid-template-columns:minmax(0,5fr) minmax(0,6fr); align-items:start; } }
+.ae-hero { margin:0; display:flex; align-items:baseline; flex-wrap:wrap; gap:0 8px; line-height:1.1; color:var(--text); }
+.ae-hero-k { font-size:14px; font-weight:600; color:var(--muted); }
+.ae-hero b { font-size:44px; font-weight:600; line-height:1; letter-spacing:-.02em; font-variant-numeric:tabular-nums; color:var(--text); }
+.ae-hero b + span { font-size:18px; font-weight:500; color:var(--muted); }
+.ae-hero-sub { margin:6px 0 12px; font-size:13px; color:var(--muted); }
+.ae-hero-sub b { font-family:'JetBrains Mono',monospace; font-weight:600; color:var(--text); }
+.ae-bar { position:relative; height:10px; background:var(--border); border-radius:99px; overflow:hidden; margin:0; }
+.ae-bar b { position:absolute; left:0; top:0; bottom:0; min-width:6px; background:var(--green-v); border-radius:99px; display:block; }
+.ae-bar-hero { height:16px; }
+.ae-rows { display:grid; gap:18px; min-width:0; }
+.ae-row { min-width:0; }
+.ae-row-k { margin:0 0 6px; display:flex; flex-wrap:wrap; gap:0 8px; align-items:baseline; font-size:14px; color:var(--text); }
+.ae-row-k span { font-size:12px; color:var(--muted); }
+.ae-row-v { margin:6px 0 0; display:flex; flex-wrap:wrap; gap:2px 16px; font-size:13px; color:var(--muted); }
+.ae-row-v b { font-family:'JetBrains Mono',monospace; font-weight:600; color:var(--text); }
+.ae-legend { margin:16px 0 0; display:flex; flex-wrap:wrap; gap:4px 16px; font-size:12px; color:var(--muted); }
+.ae-legend i { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px; vertical-align:-1px; }
+.ae-c-ok { background:var(--green-v); } .ae-c-track { background:var(--border); box-shadow:inset 0 0 0 1px var(--seg-wait); }
+.ae-run { margin:12px 0 0; font-size:13px; color:var(--text); overflow-wrap:anywhere; }
+.ae-run b { font-weight:600; margin-right:6px; }
+.ae-note { margin:8px 0 0; font-size:12px; color:var(--muted); overflow-wrap:anywhere; }
 .e2e-figs { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:10px 14px; margin-bottom:12px; }
 .e2e-fig { min-width:0; }
 .e2e-fig dt { font-size:12px; color:var(--muted); overflow-wrap:anywhere; }
@@ -1361,7 +1374,7 @@ function paintLive(tab, d, refresh, animate) {
       <span class="ols-scope">${tab.scope}</span>${tab.latest ? `
       <div class="latest-run-slot" id="latest-run-slot" data-latest-slot>${latestRunHead(tab)}</div>` : ''}
     </div>
-    ${tab.e2e ? sixCard(d.e2e) : ''}
+    ${tab.e2e ? overviewCard(d.e2e, tab, d.run, fmt) : ''}
     <div class="ols-cards">
       <div class="card">
         <div class="card-label">${tab.e2e ? 'Total E2E cases' : 'Total cases'}</div>
@@ -1414,26 +1427,48 @@ ${tab.latest ? `        <dt>Latest run</dt><dd id="latest-run-note" data-latest-
 
 // script-prep-flow R17 (pluton-ai-agent, owner 3 Dec 2026): per project, all cases / IsE2E Yes / IsE2E No, each automated
 // (Qase field 97 holds Automated) vs not, as a bar growing from the left; unclassified shown only while > 0.
-function sixCard(e) {
+// six-numbers S8: percents with one decimal (".0" dropped), largest-remainder so the parts add to 100; a non-zero part never
+// reads 0 ("<0.1"), a part short of the total never reads 100 (">99.9"); all zero reads "0" for every part.
+function pctParts(counts) {
+  const total = counts.reduce((s, c) => s + c, 0)
+  if (!total) return counts.map(() => '0')
+  const raw = counts.map(c => c / total * 1000), units = raw.map(Math.floor)
+  let left = 1000 - units.reduce((s, u) => s + u, 0)
+  raw.map((r, i) => [r - units[i], i]).sort((x, y) => y[0] - x[0]).forEach(([, i]) => { if (left > 0) { units[i]++; left-- } })
+  return units.map((u, i) => counts[i] > 0 && u === 0 ? '&lt;0.1' : counts[i] < total && u === 1000 ? '&gt;99.9' : String(u / 10))
+}
+// six-numbers S7-S11: "Automate E2E · <project>" overview. Percent first, count in brackets (owner 3 Dec); filled part = automated.
+function overviewCard(e, tab, run, fmt) {
   const s = e.six
-  const share = (a, n) => { if (!n) return '0%'; const p = Math.round(a * 100 / n); return a > 0 && p === 0 ? '&lt;1%' : `${p}%` }
-  const fig = (label, p) => {
-    const n = p.automated + p.not
-    const bar = (cls, v) => v > 0 ? `<span class="${cls}" style="flex:${v} 1 0;min-width:6px"></span>` : ''
-    // axe definition-list: a <dl> holds only dt/dd groups, so the bar and the sub line live inside the <dd>
-    return `<div class="six-fig"><dt>${label}</dt><dd><p class="six-num"><span data-count="${p.automated}">${p.automated}</span> / ${n} automated <span class="six-pct">${share(p.automated, n)}</span></p>
-          <div class="ols-bar six-bar" role="img" aria-label="${label}: automated ${p.automated} of ${n}">${bar('six-seg-auto', p.automated)}${bar('six-seg-not', p.not)}</div>
-          <p class="six-sub">automated ${p.automated} · not automated ${p.not}</p></dd></div>`
+  const bar = (label, done, n, cls = 'ae-bar') => {
+    const pct = n ? Math.round(done * 100 / n) : 0
+    // a non-zero fill never shrinks below 6px so 1% still shows; no fill element at 0 (never a NaN width)
+    return `<div class="${cls}" role="img" aria-label="${label} Automated ${done} จาก ${n} เคส (${pct}%)">${done > 0 ? `<b style="width:${n ? done * 100 / n : 0}%"></b>` : ''}</div>`
   }
+  const all = s.all.automated + s.all.not
+  const [hd, hn] = pctParts([s.all.automated, s.all.not])
+  const row = (name, tag, b) => {
+    const n = b.automated + b.not
+    const [pd, pn] = pctParts([b.automated, b.not])
+    return `<div class="ae-row"><p class="ae-row-k"><b>${name}</b><span>${tag}</span></p>${bar(`${name} (${tag})`, b.automated, n)}<p class="ae-row-v"><span>Automated <b>${pd}%</b> (${b.automated}/${n})</span><span>To be automated <b>${pn}%</b> (${b.not})</span></p></div>`
+  }
+  const runLine = run && run.title
+    ? `${escapeHtml(run.title)} · เสร็จเมื่อ ${fmt(run.completedAt)}`
+    : '<span lang="th">ยังไม่มีรอบทดสอบ</span>'
   return `
-    <section class="chart-card six-card" aria-labelledby="six-h">
-      <h3 id="six-h">Automation coverage · every case</h3>
-      <dl class="six-figs">
-        ${fig('All cases', s.all)}
-        ${fig('IsE2E = Yes', s.yes)}
-        ${fig('IsE2E = No', s.no)}
-      </dl>
-      <p class="six-note">Automated = Qase field 97 “Automation Status” is Automated.${e.unclassified > 0 ? ` IsE2E not set on ${e.unclassified} ${e.unclassified === 1 ? 'case' : 'cases'} (counted in All cases only).` : ''}</p>
+    <section class="chart-card ae-card" aria-labelledby="ae-h" lang="th">
+      <h3 id="ae-h">Automate E2E · ${escapeHtml(tab.project)}</h3>
+      <div class="ae-body">
+        <div class="ae-hero-wrap">
+          <p class="ae-hero"><span class="ae-hero-k">Automated</span> <b>${hd}%</b> <span>(${s.all.automated} เคส)</span></p>
+          <p class="ae-hero-sub">To be automated <b>${hn}%</b> <span>(${s.all.not} เคส)</span> · ทั้งหมด ${all} เคส</p>
+          ${bar('ทุกเคส', s.all.automated, all, 'ae-bar ae-bar-hero')}
+        </div>
+        <div class="ae-rows">${row('เคส E2E', 'ทดสอบทั้ง flow', s.yes)}${row('เคสย่อย', 'ไม่ใช่ E2E', s.no)}</div>
+      </div>
+      <p class="ae-legend"><span><i class="ae-c-ok"></i>Automated</span><span><i class="ae-c-track"></i>To be automated</span>${e.unclassified > 0 ? `<span>ยังไม่ได้จัดประเภท isE2E ${e.unclassified} เคส</span>` : ''}</p>
+      <p class="ae-run"><b>รอบทดสอบล่าสุด</b> ${runLine}</p>
+      <p class="ae-note">ที่มา Qase ${escapeHtml(tab.project)} · เคส E2E = isE2E Yes · เคสย่อย = isE2E No · Automated = Automation Status เป็น Automated</p>
     </section>`
 }
 

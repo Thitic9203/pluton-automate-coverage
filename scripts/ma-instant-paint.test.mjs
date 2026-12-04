@@ -267,28 +267,43 @@ test('script-prep-flow R17: OLS shows all / Yes / No, each automated vs not, abo
   const { api, content } = load({ view: 'ols', key: OLS_KEY, stored: null, live: async () => d })
   await api.renderOls()
   const h = content.innerHTML
-  assert.match(h, /class="chart-card six-card"/)
-  assert.ok(h.indexOf('six-card') < h.indexOf('class="ols-cards"'), 'the six-number card sits above the status block')
-  for (const [label, a, n] of [['All cases', 6, 20], ['IsE2E = Yes', 4, 10], ['IsE2E = No', 1, 3]]) {
-    assert.match(h, new RegExp(`<dt>${label}</dt><dd><p class="six-num"><span data-count="${a}">${a}</span> / ${n} automated`), label)
-  }
-  assert.match(h, /30%/) // 6 of 20
-  assert.match(h, /not automated 14/)
-  assert.match(h, /aria-label="All cases: automated 6 of 20"/)
-  assert.match(h, /IsE2E not set on 7 cases/)
-  assert.match(h, /field 97/)
+  // six-numbers S7-S11 (4 Dec 2026): the overview replaces the three-figure card; percent first, count in brackets
+  assert.match(h, /class="chart-card ae-card"/)
+  assert.ok(h.indexOf('ae-card') < h.indexOf('class="ols-cards"'), 'the overview sits above the status block')
+  assert.match(h, /<h3 id="ae-h">Automate E2E · OLS<\/h3>/)
+  assert.match(h, /<p class="ae-hero"><span class="ae-hero-k">Automated<\/span> <b>30%<\/b> <span>\(6 เคส\)<\/span><\/p>/) // 6 of 20
+  assert.match(h, /<p class="ae-hero-sub">To be automated <b>70%<\/b> <span>\(14 เคส\)<\/span> · ทั้งหมด 20 เคส<\/p>/)
+  assert.match(h, /aria-label="ทุกเคส Automated 6 จาก 20 เคส \(30%\)"/)
+  assert.match(h, /<b>เคส E2E<\/b><span>ทดสอบทั้ง flow<\/span>/)
+  assert.match(h, /<b>เคสย่อย<\/b><span>ไม่ใช่ E2E<\/span>/)
+  assert.match(h, /Automated <b>40%<\/b> \(4\/10\)<\/span><span>To be automated <b>60%<\/b> \(6\)/) // IsE2E Yes
+  assert.match(h, /Automated <b>33\.3%<\/b> \(1\/3\)<\/span><span>To be automated <b>66\.7%<\/b> \(2\)/) // IsE2E No
+  assert.match(h, /aria-label="เคส E2E \(ทดสอบทั้ง flow\) Automated 4 จาก 10 เคส \(40%\)"/)
+  assert.match(h, /class="ae-legend"/)
+  assert.match(h, /ยังไม่ได้จัดประเภท isE2E 7 เคส/)
+  assert.match(h, /รอบทดสอบล่าสุด/)
+  assert.match(h, /Qase OLS/)
+  assert.doesNotMatch(h, /six-card|six-num/, 'the three-figure card is gone')
   const one = load({ view: 'ols', key: OLS_KEY, stored: null, live: async () => ({ ...d, e2e: { ...SIX, no: 9, unclassified: 1, six: { ...SIX.six, no: { automated: 1, not: 8 } } } }) })
   await one.api.renderOls()
-  assert.match(one.content.innerHTML, /IsE2E not set on 1 case \(/)
+  assert.match(one.content.innerHTML, /ยังไม่ได้จัดประเภท isE2E 1 เคส/)
 })
 
-test('script-prep-flow R17: no unclassified line at 0; a share under 1% reads <1%', async () => {
+test('six-numbers S8: percents add to 100; a tiny share reads <0.1 or 0.3 never 0; zero total reads 0 with no fill; no unclassified line at 0', async () => {
   const six = { all: { automated: 1, not: 299 }, yes: { automated: 1, not: 9 }, no: { automated: 0, not: 290 } }
   const d = { ...sample(4, '2026-12-03T03:00:00.000Z'), project: 'OLS', e2e: { field: 57, yes: 10, no: 290, unclassified: 0, projectTotal: 300, six } }
   const { api, content } = load({ view: 'ols', key: OLS_KEY, stored: null, live: async () => d })
   await api.renderOls()
-  assert.doesNotMatch(content.innerHTML, /IsE2E not set/)
-  assert.match(content.innerHTML, /&lt;1%/)
+  const h = content.innerHTML
+  assert.doesNotMatch(h, /ยังไม่ได้จัดประเภท/)
+  assert.match(h, /<b>0\.3%<\/b> <span>\(1 เคส\)<\/span>/) // 1 of 300 + largest remainder: 0.3 + 99.7
+  assert.match(h, /To be automated <b>99\.7%<\/b>/)
+  assert.match(h, /Automated <b>0%<\/b> \(0\/290\)<\/span><span>To be automated <b>100%<\/b> \(290\)/) // no fill element at 0
+  const zero = { all: { automated: 0, not: 0 }, yes: { automated: 0, not: 0 }, no: { automated: 0, not: 0 } }
+  const z = load({ view: 'ols', key: OLS_KEY, stored: null, live: async () => ({ ...sample(0, '2026-12-03T03:00:00.000Z'), cases: { total: 0, passed: 0, notPassed: 0, waiting: 0, passedPercent: 0, notPassedPercent: 0, waitingPercent: 0 }, breakdown: { failed: 0, skipped: 0, notRun: 0, other: {} }, project: 'OLS', e2e: { field: 57, yes: 0, no: 0, unclassified: 0, projectTotal: 0, six: zero } }) })
+  await z.api.renderOls()
+  assert.match(z.content.innerHTML, /Automated <b>0%<\/b> \(0\/0\)/)
+  assert.doesNotMatch(z.content.innerHTML, /NaN/)
 })
 
 test('script-prep-flow R17: numbers without the six block (or that do not add up) are never painted; old key ignored', async () => {

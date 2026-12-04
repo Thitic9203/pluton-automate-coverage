@@ -26,3 +26,25 @@ Amends e2e-only R5 / #52 ("No and project-total figures removed") for the new ca
 - `node --test scripts/*.test.mjs` passes with the six-number tests; visual baselines (3 widths x 2 themes) + axe pass.
 - Local core run against live Qase gives the same six numbers as the board Automate E2E tab (T6).
 - No deploy from this work (repo CLAUDE.md: production only; the brief allows no production deploy). The owner's merge deploys.
+
+## Amendment 4 Dec 2026: details like the board's Automate E2E tab
+
+Owner: "ต้องมีรายละเอียด Automate E2E · OLS · Pyrite แบบใน artifact เลยนะ จัดระเบียบการจัดวาง การออกแบบมาให้เหมาะสม".
+Phase 1 = Qase data only (owner popup 4 Dec, "Qase ก่อน แผนงานและ PR ทีหลัง"). The plan-progress and Pull requests sections need a
+`GITHUB_TOKEN` that can read pluton-ai-agent: phase 2, after the owner widens the token. Layout source: the board tab Automate E2E
+(pluton-ai-agent board generator); owner 3 Dec "เอาเปอร์เซนต์มาเป็นหลัก วงเล็บด้วยจำนวน".
+
+- **S7** The six-number card becomes the "Automate E2E · <project>" overview: a hero (Automated % of all cases, `(N เคส)`, then
+  "To be automated X% (N เคส) · ทั้งหมด N เคส") with one wide bar, and two bar rows, "เคส E2E · ทดสอบทั้ง flow" (IsE2E Yes) and
+  "เคสย่อย · ไม่ใช่ E2E" (IsE2E No). Each row says "Automated X% (a/n) · To be automated Y% (m)". Percent first, count in brackets.
+- **S8** Percents use largest-remainder rounding so each pair adds to 100; a non-zero part never reads 0 (`<0.1`), a part short of the
+  total never reads 100 (`>99.9`); a zero total reads 0 and draws no fill.
+- **S9** A legend (Automated / To be automated) and the unclassified note sit under the rows; the source note names the Qase project
+  and the field meanings (isE2E Yes / No, Automation Status = Automated).
+- **S10** One latest-run line: "รอบทดสอบล่าสุด" with the run title and when it completed (from the loaded run; "ยังไม่มีรอบทดสอบ"
+  when none). Passed / not passed counts stay in the Yes-only status cards below, so no number appears twice.
+- **S11** Layout: hero and rows side by side at >= 900 px, stacked below; tokens only, no new colours; links >= 44 px tall;
+  nothing clipped at 390 / 900 / 1440 px in light and dark.
+
+Done when: unit tests for the percent helper (sum 100, `<0.1`, `>99.9`, zero total) and the overview markup fail first, then pass;
+visual baselines 390 / 900 / 1440 x light / dark updated and axe 0; the numbers equal the board tab's six numbers (T6).
