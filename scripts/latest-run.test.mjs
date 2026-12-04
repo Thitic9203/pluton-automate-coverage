@@ -1,10 +1,24 @@
 // Spec docs/sdd/qase-latest-run-link K3 (pluton-ai-agent docs/sdd/qase-latest-run L7): exact title, newest id, none.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { LATEST_RUN_TITLE, pickLatestRun, latestRunUrl, findLatestRun } from '../public/ma-progress-core.mjs'
+import { LATEST_RUN_TITLE, LEGACY_RUN_TITLES, pickLatestRun, latestRunUrl, findLatestRun } from '../public/ma-progress-core.mjs'
 
 test('K3: title constant is the L1 title', () => {
-  assert.equal(LATEST_RUN_TITLE, 'Latest E2E Automation Testing')
+  assert.equal(LATEST_RUN_TITLE, 'Latest Automation Testing')
+  assert.deepEqual(LEGACY_RUN_TITLES, ['Latest E2E Automation Testing'])
+})
+
+// automate-all-wording W4: the new title and the legacy title both count; newest completed of either wins
+test('W4: legacy title still found until the next round recreates the run', () => {
+  assert.deepEqual(pickLatestRun([{ id: 12, title: 'Latest E2E Automation Testing' }]), { id: 12, title: 'Latest E2E Automation Testing' })
+})
+test('W4: newest completed of new and legacy titles wins', () => {
+  const runs = [
+    { id: 46, title: 'Latest E2E Automation Testing', end_time: '2026-12-04 10:00:00' },
+    { id: 47, title: 'Latest Automation Testing', end_time: '2026-12-05 10:00:00' },
+    { id: 48, title: 'Latest Automation Testing', end_time: null },
+  ]
+  assert.equal(pickLatestRun(runs).id, 47)
 })
 
 test('K3: only an exact title counts (Qase search is a substring match)', () => {
@@ -72,7 +86,7 @@ test('K2 (review L2): more matches than one page -> every page read, newest id f
   assert.deepEqual(run, { id: 900, title: LATEST_RUN_TITLE })
   assert.equal(calls.length, 3)
   for (const c of calls) {
-    assert.match(c, /^\/run\/OLS\?search=Latest%20E2E%20Automation%20Testing&limit=100&offset=\d+$/)
+    assert.match(c, /^\/run\/OLS\?search=Automation%20Testing&limit=100&offset=\d+$/)
   }
 })
 

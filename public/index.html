@@ -364,9 +364,9 @@ body::-webkit-scrollbar { display: none; }
 .ols-note dt { font-weight:500; color:var(--text); }
 .ols-note dl { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:4px 14px; }
 .ols-types { margin-bottom:14px; }
-/* ── E2E criterion card (spec docs/sdd/e2e-only R3, R5, R9) ── */
+/* ── isE2E case-type card (spec docs/sdd/e2e-only R3, R5, R9; automate-all-wording W5) ── */
 .e2e-card { margin-bottom:14px; }
-/* six-numbers S7-S11: Automate E2E overview (tokens only; hero + rows side by side from 900px, stacked below) */
+/* six-numbers S7-S11: Automate overview (tokens only; hero + rows side by side from 900px, stacked below) */
 .ae-card { margin-bottom:14px; }
 .ae-body { display:grid; grid-template-columns:minmax(0,1fr); gap:20px 32px; }
 @media (min-width:900px){ .ae-body { grid-template-columns:minmax(0,5fr) minmax(0,6fr); align-items:start; } }
@@ -1247,9 +1247,11 @@ async function lookupLatestRun(tab, seq, core) {
   latestRun[tab.view] = next
   if (activeView === tab.view) fillLatestRun(tab) // in place: the slot is replaced, never appended (K5)
 }
+// automate-all-wording W4: the legacy run title is the same Latest run; show it under the new name.
+const runLabel = title => title === 'Latest E2E Automation Testing' ? 'Latest Automation Testing' : title
 function latestRunHead(tab) {
   const s = latestRun[tab.view]
-  return s && s.status === 'found' ? `<a class="ols-report-link latest-run-link" href="${escapeHtml(s.run.url)}" target="_blank" rel="noopener noreferrer">Latest E2E Automation Testing ↗</a>` : ''
+  return s && s.status === 'found' ? `<a class="ols-report-link latest-run-link" href="${escapeHtml(s.run.url)}" target="_blank" rel="noopener noreferrer">Latest Automation Testing ↗</a>` : ''
 }
 function latestRunNote(tab) {
   const s = latestRun[tab.view]
@@ -1323,12 +1325,12 @@ async function renderLive(tab, card = null) {
   setLivePill(d.measuredAt, 'Refreshes each time you open this tab')
   paintLive(tab, d, null, !cached)
 }
-// e2e-only R11–R17: both ticket cards are computed live by a Pages Function (Jira scope filter × Qase case tags × IsE2E);
+// automate-all-wording W6, W7 (was e2e-only R11–R17): both ticket cards are computed live by a Pages Function (Jira scope filter × Qase case tags, any isE2E);
 // supersedes live-qase-tabs R7/R16 (the ols-qa-e2e site-data file is no longer read).
 function ticketsShell(automatedFilter, allFilter) {
   return body => `
       <div class="chart-card">
-        <h3>Done tickets with an automated E2E case</h3>
+        <h3>Done tickets with an automated case</h3>
         ${body}
         <a class="ols-report-link ols-filter-link" href="https://skilllane.atlassian.net/issues/?filter=${automatedFilter}" target="_blank" rel="noopener noreferrer">Jira filter: tickets with an automated case ↗</a>
         <a class="ols-report-link ols-filter-link" href="https://skilllane.atlassian.net/issues/?filter=${allFilter}" target="_blank" rel="noopener noreferrer">Jira filter: all Done tickets in scope ↗</a>
@@ -1346,16 +1348,15 @@ async function ticketsCard(url, automatedFilter, allFilter) {
     return shell(`
         <div class="ols-big">${t.percent}%</div>
         <div class="card-sub">${t.withAutomatedCase} of ${t.done} tickets</div>
-        <div class="card-sub">updated automatically, measured ${escapeHtml(formatBkkTime(new Date(t.measuredAt)))}</div>${t.unclassified > 0 ? `
-        <div class="card-sub e2e-note" lang="th">ยังไม่จัดประเภท ${t.unclassified} tickets — ยังไม่นับจนกว่าเคสของ ticket จะจัดประเภทเสร็จ</div>` : ''}
-        <div class="card-sub">Counts only Done tickets with at least one E2E (Yes) case; ${t.doneInScope} Done tickets in the Jira scope, so the Jira filters below show different numbers.</div>`)
+        <div class="card-sub">updated automatically, measured ${escapeHtml(formatBkkTime(new Date(t.measuredAt)))}</div>
+        <div class="card-sub">Counts Done tickets with at least one linked case, any case type (E2E or not); ${t.doneInScope} Done tickets in the Jira scope. The automated-case filter holds exactly the tickets counted here.</div>`)
   } catch (e) {
     return shell(`<div class="card-sub">Ticket figure not available (${escapeHtml(e.message)}).</div>`)
   }
 }
-// pyrite-tab-pluton R4–R6 + e2e-only R15: filter 24026 kept equal to the numerator by the Function
+// pyrite-tab-pluton R4–R6 + automate-all-wording W7: filter 24026 kept equal to the numerator by the Function
 const pyriteTicketsCard = () => ticketsCard('/api/pyrite-tickets', 24026, 24025)
-// e2e-only R16: filters 23932 / 23931 belong to the ols-qa-e2e publisher and are only linked here
+// automate-all-wording W7: filter 23932 kept equal to the numerator by the Function; 23931 stays with the ols-qa-automate publisher
 const olsTicketsCard = () => ticketsCard('/api/ols-tickets', 23932, 23931)
 // refresh: 'updating' | 'failed: …' | null (live numbers). animate once per render: the cached paint, or the live one when there was no cache.
 function paintLive(tab, d, refresh, animate) {
@@ -1415,7 +1416,7 @@ function paintLive(tab, d, refresh, animate) {
     <div class="chart-card ols-note">
       <dl>
         <dt>Measured</dt><dd>${escapeHtml(formatBkkTime(new Date(d.measuredAt)))}${refresh === 'updating' ? ' <span class="ols-scope ma-refresh">· updating from Qase…</span>' : refresh ? ` <span class="ols-scope ma-refresh">· update ${escapeHtml(refresh)} — showing the last numbers</span>` : ''}</dd>
-        <dt>Pass results from</dt><dd>${r ? `latest: ${escapeHtml(r.title || '')} · started ${fmt(r.startedAt)} · completed ${fmt(r.completedAt)} · ${d.runsUsed} completed run${d.runsUsed === 1 ? '' : 's'} used, each case from its newest` : 'no completed run in Qase yet — every automated case reads NOT RUN'}</dd>
+        <dt>Pass results from</dt><dd>${r ? `latest: ${escapeHtml(runLabel(r.title || ''))} · started ${fmt(r.startedAt)} · completed ${fmt(r.completedAt)} · ${d.runsUsed} completed run${d.runsUsed === 1 ? '' : 's'} used, each case from its newest` : 'no completed run in Qase yet — every automated case reads NOT RUN'}</dd>
         <dt>Case source</dt><dd>${tab.source}</dd>${tab.e2e ? `
         <dt>Cases counted</dt><dd>every case of the project (${d.e2e.projectTotal}); isE2E Yes or No, automated or not</dd>` : ''}
 ${tab.latest ? `        <dt>Latest run</dt><dd id="latest-run-note" data-latest-note>${latestRunNote(tab)}</dd>
@@ -1437,7 +1438,7 @@ function pctParts(counts) {
   raw.map((r, i) => [r - units[i], i]).sort((x, y) => y[0] - x[0]).forEach(([, i]) => { if (left > 0) { units[i]++; left-- } })
   return units.map((u, i) => counts[i] > 0 && u === 0 ? '&lt;0.1' : counts[i] < total && u === 1000 ? '&gt;99.9' : String(u / 10))
 }
-// six-numbers S7-S11: "Automate E2E · <project>" overview. Percent first, count in brackets (owner 3 Dec); filled part = automated.
+// six-numbers S7-S11 + automate-all-wording W3: "Automate · <project>" overview (every case, any isE2E). Percent first, count in brackets (owner 3 Dec); filled part = automated.
 function overviewCard(e, tab, run, fmt) {
   const s = e.six
   const bar = (label, done, n, cls = 'ae-bar') => {
@@ -1453,11 +1454,11 @@ function overviewCard(e, tab, run, fmt) {
     return `<div class="ae-row"><p class="ae-row-k"><b>${name}</b><span>${tag}</span></p>${bar(`${name} (${tag})`, b.automated, n)}<p class="ae-row-v"><span>Automated <b>${pd}%</b> (${b.automated}/${n})</span><span>To be automated <b>${pn}%</b> (${b.not})</span></p></div>`
   }
   const runLine = run && run.title
-    ? `${escapeHtml(run.title)} · เสร็จเมื่อ ${fmt(run.completedAt)}`
+    ? `${escapeHtml(runLabel(run.title))} · เสร็จเมื่อ ${fmt(run.completedAt)}`
     : '<span lang="th">ยังไม่มีรอบทดสอบ</span>'
   return `
     <section class="chart-card ae-card" aria-labelledby="ae-h" lang="th">
-      <h3 id="ae-h">Automate E2E · ${escapeHtml(tab.project)}</h3>
+      <h3 id="ae-h">Automate · ${escapeHtml(tab.project)}</h3>
       <div class="ae-body">
         <div class="ae-hero-wrap">
           <p class="ae-hero"><span class="ae-hero-k">Automated</span> <b>${hd}%</b> <span>(${s.all.automated} เคส)</span></p>
@@ -1472,18 +1473,19 @@ function overviewCard(e, tab, run, fmt) {
     </section>`
 }
 
-// Spec e2e-only R3, R5: how a case is chosen as E2E, in plain Thai, plus Yes / No / unclassified counts.
+// Spec e2e-only R3, R5 + automate-all-wording W5: isE2E only labels the case type; every case is automated whatever its type.
 function e2eCard(e) {
   const fig = (label, v, cls = '') => `<div class="e2e-fig"><dt>${label}</dt><dd class="${cls}">${v}</dd></div>`
   return `
     <section class="chart-card e2e-card" lang="th" aria-labelledby="e2e-h">
-      <h3 id="e2e-h">เกณฑ์คัดเลือกเคส E2E</h3>
+      <h3 id="e2e-h">ประเภทเคส (isE2E)</h3>
       <dl class="e2e-figs">
         ${fig('เคส E2E (Yes)', e.yes, 'e2e-yes')}
         ${e.unclassified > 0 ? fig('ยังไม่จัดประเภท', e.unclassified, 'e2e-wait') : ''}
       </dl>
-      ${e.unclassified > 0 ? `<p class="e2e-note">ยังไม่จัดประเภท ${e.unclassified} จาก ${e.projectTotal} เคส — ยังไม่นับเป็น E2E จนกว่าจะจัดประเภทเสร็จ</p>` : ''}
+      ${e.unclassified > 0 ? `<p class="e2e-note">ยังไม่จัดประเภท isE2E ${e.unclassified} จาก ${e.projectTotal} เคส — ยังนับใน automate ตามปกติ</p>` : ''}
       <ul class="e2e-rules">
+        <li><b>Automate ทุกเคส</b> ไม่ว่า isE2E จะเป็น Yes หรือ No ทุกเคสต้องมีสคริปต์ automate และอยู่ในรอบทดสอบล่าสุด isE2E ใช้บอกประเภทของเคสเท่านั้น</li>
         <li><b>นับเป็น E2E (Yes)</b> เมื่อเคสทดสอบกระบวนการทางธุรกิจหนึ่งเรื่องครบตั้งแต่ต้นจนจบ ผ่านระบบที่เชื่อมต่อกันจริง แบบที่ผู้ใช้ทำ ผ่านหน้าจอของผู้ใช้ (นิยาม end-to-end testing ของ ISTQB)</li>
         <li><b>ไม่นับ (No)</b> เมื่อเคสตรวจแค่รายละเอียดหน้าจอจุดเดียว ข้อความ รูปแบบการแสดงผล การตรวจข้อมูลหรือข้อความแจ้งข้อผิดพลาดข้อเดียว toast หรือ popup การตรวจสิทธิ์ หรือการล็อกอินอย่างเดียว รวมถึงกระบวนการที่ทำผ่าน API อย่างเดียวโดยไม่ผ่านหน้าจอผู้ใช้</li>
         <li><b>เคสซ้ำ</b> ที่ทำกระบวนการเดียวกันจนได้ผลลัพธ์เดียวกัน ถูกลบออกแล้ว เหลือเฉพาะเคสที่ครบที่สุด</li>

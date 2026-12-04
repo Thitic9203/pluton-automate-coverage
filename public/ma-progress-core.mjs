@@ -164,7 +164,7 @@ export function buildOlsOverview({ fetchJson, now = new Date() }) {
 // qase-latest-run-link K7 (pluton-ai-agent qase-latest-run L12): the automated run is the one recreated run titled exactly
 // LATEST_RUN_TITLE (defined below, hoisted at call time); the old "Pyrite Automate ·" rounds are deleted by L8.
 export async function buildPyriteOverview({ fetchJson, now = new Date() }) {
-  return buildOverview({ fetchJson, now, project: 'Pyrite', systems: null, runFilter: r => r.title === LATEST_RUN_TITLE, automatedIf: automationStatusAutomated, e2eOnly: true })
+  return buildOverview({ fetchJson, now, project: 'Pyrite', systems: null, runFilter: r => isLatestRunTitle(r.title), automatedIf: automationStatusAutomated, e2eOnly: true })
 }
 
 // Spec e2e-only R1, R3, R6: Qase custom field 57 "IsE2E" (selectbox "1" Yes, "2" No); no entry or empty = unclassified.
@@ -317,13 +317,17 @@ export function hedged(fetchJson, afterMs = 4000) {
 
 // Spec docs/sdd/qase-latest-run-link K1, K3 (pluton-ai-agent docs/sdd/qase-latest-run L7): the one recreated run per
 // project. Qase `search` is a substring match, so the exact title is checked here; several -> the newest (highest) id.
-export const LATEST_RUN_TITLE = 'Latest E2E Automation Testing'
+export const LATEST_RUN_TITLE = 'Latest Automation Testing'
+// automate-all-wording W4: the run was titled 'Latest E2E Automation Testing' until 4 Dec 2026; read it until the next round recreates it.
+export const LEGACY_RUN_TITLES = ['Latest E2E Automation Testing']
+const LATEST_TITLES = new Set([LATEST_RUN_TITLE, ...LEGACY_RUN_TITLES])
+export const isLatestRunTitle = t => LATEST_TITLES.has(t)
 // Review L1: the newest COMPLETED exact-title run wins; the newest open one only when none is completed.
 export function pickLatestRun(entities) {
   if (!Array.isArray(entities)) return null
   let done = null, open = null
   for (const r of entities) {
-    if (!r || r.title !== LATEST_RUN_TITLE || !Number.isInteger(r.id) || r.id <= 0) continue
+    if (!r || !isLatestRunTitle(r.title) || !Number.isInteger(r.id) || r.id <= 0) continue
     if (isComplete(r)) { if (!done || r.id > done.id) done = r } else if (!open || r.id > open.id) open = r
   }
   const best = done || open
@@ -334,7 +338,7 @@ const LATEST_RUN_PROJECTS = new Set(['OLS', 'Pyrite'])
 // K4 (review M3): a body that is not a Qase list answer throws; the caller shows no link and says it could not read.
 export async function findLatestRun({ fetchJson, project }) {
   if (!LATEST_RUN_PROJECTS.has(project)) throw new Error('findLatestRun: bad project')
-  const base = `/run/${project}?search=${encodeURIComponent(LATEST_RUN_TITLE)}`
+  const base = `/run/${project}?search=${encodeURIComponent('Automation Testing')}`
   const all = []
   for (let offset = 0; ; offset += PAGE) {
     const body = await fetchJson(`${base}&limit=${PAGE}&offset=${offset}`)

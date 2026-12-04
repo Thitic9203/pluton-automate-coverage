@@ -28,13 +28,17 @@ const qasePage = (cases, u) => {
 }
 const kase = (id, tag, e2e, f97 = false) => ({ id, tags: [{ title: tag }], custom_fields: [...(e2e ? [{ id: 57, value: e2e }] : []), ...(f97 ? [{ id: 97, value: '2' }] : [])] })
 
-test('R16: /api/ols-tickets = Jira filter 23931 x Qase OLS tags; Yes + field 97 automated; unclassified apart; no filter write', async t => {
+test('R16: /api/ols-tickets = Jira filter 23931 x Qase OLS tags; automate-all-wording W6: any linked case counts, automated = field 97, any isE2E; filter 23932 = numerator, E2E dropped from its name', async t => {
   stubCaches(t)
   const cases = [kase(1, 'OLS-1', '1', true), kase(2, 'OLS-2', '1'), kase(3, 'OLS-3', '2', true), kase(4, 'OLS-4', null), kase(5, 'OLS-9', '1', true)]
-  const calls = []
+  const calls = [], puts = []
   t.mock.method(globalThis, 'fetch', async (url, init = {}) => {
     calls.push({ url: String(url), method: init.method || 'GET' })
     const u = new URL(url)
+    if (u.pathname.endsWith('/filter/23932')) {
+      if (init.method === 'PUT') { puts.push(JSON.parse(init.body)); return new Response('{}') }
+      return new Response(JSON.stringify({ name: 'OLS Automate · Done tickets with an automated E2E case', jql: 'old' }))
+    }
     if (u.host === 'skilllane.atlassian.net') return new Response(JSON.stringify({ issues: ['OLS-1', 'OLS-2', 'OLS-3', 'OLS-4', 'OLS-5'].map(key => ({ key })) }))
     if (u.host === 'api.qase.io') { assert.equal(init.headers.Token, 'qtok'); return new Response(JSON.stringify(qasePage(cases, u))) }
     throw new Error('unexpected ' + url)
@@ -42,11 +46,12 @@ test('R16: /api/ols-tickets = Jira filter 23931 x Qase OLS tags; Yes + field 97 
   const res = await olsTickets(ctx('https://x.dev/api/ols-tickets', { JIRA_BASIC: 'a:b', QASE_API_TOKEN: 'qtok' }))
   assert.equal(res.status, 200)
   const b = await res.json()
-  assert.deepEqual([b.done, b.withAutomatedCase, b.percent, b.unclassified, b.doneInScope], [2, 1, 50, 1, 5])
+  assert.deepEqual([b.done, b.withAutomatedCase, b.percent, b.unclassified, b.doneInScope], [4, 2, 50, 0, 5])
   assert.deepEqual(b.filters, { automated: 23932, all: 23931 })
   assert.equal(typeof b.measuredAt, 'string')
   assert.equal(JSON.stringify(b).includes('OLS-'), false) // counts only, no ticket key
-  assert.ok(calls.every(c => c.method !== 'PUT'), 'never writes a Jira filter')
+  assert.deepEqual(puts, [{ name: 'OLS Automate · Done tickets with an automated case', jql: 'filter = 23931 AND issuekey in (OLS-1, OLS-3)' }])
+  assert.ok(calls.filter(c => c.method === 'PUT').every(c => c.url.endsWith('/filter/23932')), 'writes only filter 23932')
   assert.ok(calls.some(c => c.url.includes('/case/OLS?')))
 })
 
@@ -80,17 +85,17 @@ function tarGz(files) {
   return gzipSync(execFileSync('tar', ['-c', '--format=pax', '-C', dir, 'Thitic9203-pyrite-qa-e2e-abc1234']))
 }
 
-test('R15: /api/pyrite-tickets counts Done tickets with a Yes case (NCBS alias), automated = scripted id; filter 24026 = numerator', async t => {
+test('W6, W7: /api/pyrite-tickets counts Done tickets with any linked case (NCBS alias), automated = field 97, any isE2E; filter 24026 = numerator', async t => {
   stubCaches(t)
   const spec = 'test(`PYRITE-11 — ${tc(\'PYRITE-11\').title}`, { annotation: { type: \'tickets\', description: \'PYR-1, PYR-3\' } }, async () => {})\n' +
     'test(`PYRITE-31 — x`, { annotation: { type: \'tickets\', description: \'PYR-3\' } }, async () => {})\n'
   const tgz = tarGz({ 'tests/a.spec.ts': spec })
-  // PYR-1: Yes scripted (11) -> automated; PYR-2: Yes via NCBS tag, not scripted; PYR-3: scripted case 31 is No -> out; PYR-4: unclassified
-  const cases = [kase(11, 'PYR-1', '1'), kase(21, 'NCBS-2', '1'), kase(31, 'PYR-3', '2'), kase(41, 'PYR-4', null)]
+  // PYR-1: Yes automated; PYR-2: Yes via NCBS tag, not automated; PYR-3: No automated -> counts; PYR-4: unclassified, not automated -> counts
+  const cases = [kase(11, 'PYR-1', '1', true), kase(21, 'NCBS-2', '1'), kase(31, 'PYR-3', '2', true), kase(41, 'PYR-4', null)]
   const puts = []
   t.mock.method(globalThis, 'fetch', async (url, init = {}) => {
     const u = new URL(url)
-    if (u.host === 'api.github.com') return new Response(tgz)
+    if (u.host === 'api.github.com') throw new Error('W6: the tarball is no longer read')
     if (u.host === 'api.qase.io') return new Response(JSON.stringify(qasePage(cases, u)))
     if (u.pathname.endsWith('/search/jql')) return new Response(JSON.stringify({ issues: ['PYR-1', 'PYR-2', 'PYR-3', 'PYR-4'].map(key => ({ key })) }))
     if (u.pathname.endsWith('/filter/24026')) {
@@ -102,10 +107,10 @@ test('R15: /api/pyrite-tickets counts Done tickets with a Yes case (NCBS alias),
   const res = await pyriteTickets(ctx('https://x.dev/api/pyrite-tickets', { JIRA_BASIC: 'a:b', GITHUB_TOKEN: 'g', QASE_API_TOKEN: 'q' }))
   assert.equal(res.status, 200)
   const b = await res.json()
-  assert.deepEqual([b.done, b.withAutomatedCase, b.percent, b.unclassified, b.doneInScope], [2, 1, 50, 1, 4])
+  assert.deepEqual([b.done, b.withAutomatedCase, b.percent, b.unclassified, b.doneInScope], [4, 2, 50, 0, 4])
   assert.deepEqual(b.filters, { automated: 24026, all: 24025 })
   assert.equal(puts.length, 1)
-  assert.equal(puts[0].jql, 'filter = 24025 AND issuekey in (PYR-1)')
+  assert.equal(puts[0].jql, 'filter = 24025 AND issuekey in (PYR-1, PYR-3)')
 })
 
 test('R17: /api/pyrite-tickets fails closed without QASE_API_TOKEN or when Qase fails', async t => {

@@ -95,13 +95,15 @@ test('live R1/R8: OLS tab is computed live, saved under its own key, MA cache un
 })
 
 // spec docs/sdd/e2e-only R13, R14, R16 (supersedes live-qase-tabs R16: the site-data file is no longer read)
-test('e2e-only R16: OLS ticket card reads /api/ols-tickets on every open, E2E note and Jira scope shown', async () => {
+test('e2e-only R16: OLS ticket card reads /api/ols-tickets on every open, automate-all-wording W6 note and Jira scope shown', async () => {
   const tickets = { measuredAt: new Date().toISOString(), done: 120, withAutomatedCase: 30, percent: 25, unclassified: 0, doneInScope: 684, filters: { automated: 23932, all: 23931 } }
   const { api, content, urls } = load({ view: 'ols', key: OLS_KEY, stored: null, tickets, live: async () => e2e({ ...sample(4, '2026-10-28T11:00:00.000Z'), project: 'OLS' }) })
   await api.renderOls()
   const h = content.innerHTML
   assert.match(h, /30 of 120 tickets<\/div>[\s\S]*updated automatically/) // live-qase-tabs R19: own line
-  assert.match(h, /only Done tickets with at least one E2E \(Yes\) case/)
+  assert.match(h, /<h3>Done tickets with an automated case<\/h3>/)
+  assert.match(h, /Counts Done tickets with at least one linked case, any case type \(E2E or not\)/)
+  assert.doesNotMatch(h, /automated E2E case|E2E \(Yes\) case/)
   assert.match(h, /684 Done tickets in the Jira scope/)
   assert.doesNotMatch(h, /ยังไม่จัดประเภท \d+ tickets/)
   assert.doesNotMatch(h, /over 2 h|site-data/)
@@ -110,11 +112,11 @@ test('e2e-only R16: OLS ticket card reads /api/ols-tickets on every open, E2E no
   assert.equal(urls.some(u => /site-data/.test(u)), false)
 })
 
-test('e2e-only R13/R17: unclassified tickets shown apart; a failed or malformed figure shows no number', async () => {
+test('e2e-only R13/R17: W6: no unclassified-ticket note (isE2E does not gate the figure); a failed or malformed figure shows no number', async () => {
   const withUnc = { measuredAt: new Date().toISOString(), done: 3, withAutomatedCase: 1, percent: 33.3, unclassified: 42, doneInScope: 684 }
   const a = load({ view: 'ols', key: OLS_KEY, stored: null, tickets: withUnc, live: async () => e2e({ ...sample(4, '2026-10-28T11:00:00.000Z'), project: 'OLS' }) })
   await a.api.renderOls()
-  assert.match(a.content.innerHTML, /ยังไม่จัดประเภท 42 tickets/)
+  assert.doesNotMatch(a.content.innerHTML, /ยังไม่จัดประเภท 42 tickets/)
   const b = load({ view: 'ols', key: OLS_KEY, stored: null, tickets: null, live: async () => e2e({ ...sample(4, '2026-10-28T11:00:00.000Z'), project: 'OLS' }) })
   await b.api.renderOls()
   assert.match(b.content.innerHTML, /Ticket figure not available \(HTTP 404\)/)
@@ -229,10 +231,12 @@ test('e2e-only R3/R4/R5: OLS shows the Thai criterion, the unclassified count an
   const { api, content } = load({ view: 'ols', key: OLS_KEY, stored: null, live: async () => ({ ...allCases(d, 20), project: 'OLS', e2e: { field: 57, yes: 10, no: 3, unclassified: 7, projectTotal: 20, six: { all: { automated: 6, not: 14 }, yes: { automated: 4, not: 6 }, no: { automated: 1, not: 2 } } } }) })
   await api.renderOls()
   const h = content.innerHTML
-  assert.match(h, /เกณฑ์คัดเลือกเคส E2E/)
+  assert.match(h, /ประเภทเคส \(isE2E\)/)
+  assert.match(h, /<b>Automate ทุกเคส<\/b> ไม่ว่า isE2E จะเป็น Yes หรือ No/)
+  assert.doesNotMatch(h, /เกณฑ์คัดเลือกเคส E2E/)
   assert.match(h, /ISTQB/)
   assert.match(h, /ผ่าน API อย่างเดียว/)
-  assert.match(h, /ยังไม่จัดประเภท 7 จาก 20 เคส/)
+  assert.match(h, /ยังไม่จัดประเภท isE2E 7 จาก 20 เคส — ยังนับใน automate ตามปกติ/)
   assert.match(h, />Total cases</)
   assert.doesNotMatch(h, /Total E2E cases/)
   assert.match(h, /every case of the project \(20\); isE2E Yes or No, automated or not/)
@@ -242,7 +246,7 @@ test('e2e-only R3: no unclassified figure once every case is classified', async 
   const { api, content } = load({ view: 'ols', key: OLS_KEY, stored: null, live: async () => e2e({ ...allCases(sample(4, '2026-12-01T03:00:00.000Z'), 15), project: 'OLS' }, { yes: 10, no: 5, projectTotal: 15 }) })
   await api.renderOls()
   assert.doesNotMatch(content.innerHTML, /ยังไม่จัดประเภท/)
-  assert.match(content.innerHTML, /เกณฑ์คัดเลือกเคส E2E/)
+  assert.match(content.innerHTML, /ประเภทเคส \(isE2E\)/)
 })
 
 test('e2e-only R8: numbers without the e2e block are never painted on OLS (cached or live)', async () => {
@@ -256,7 +260,7 @@ test('e2e-only R8: numbers without the e2e block are never painted on OLS (cache
 test('e2e-only R7: MA shows no criterion card and keeps "Total cases"', async () => {
   const { api, content } = load({ stored: null, live: async () => sample(4, '2026-12-01T03:00:00.000Z') })
   await api.renderMa()
-  assert.doesNotMatch(content.innerHTML, /เกณฑ์คัดเลือกเคส E2E/)
+  assert.doesNotMatch(content.innerHTML, /ประเภทเคส \(isE2E\)/)
   assert.match(content.innerHTML, />Total cases</)
 })
 
@@ -272,7 +276,8 @@ test('script-prep-flow R17: OLS shows all / Yes / No, each automated vs not, abo
   // six-numbers S7-S11 (4 Dec 2026): the overview replaces the three-figure card; percent first, count in brackets
   assert.match(h, /class="chart-card ae-card"/)
   assert.ok(h.indexOf('ae-card') < h.indexOf('class="ols-cards"'), 'the overview sits above the status block')
-  assert.match(h, /<h3 id="ae-h">Automate E2E · OLS<\/h3>/)
+  assert.match(h, /<h3 id="ae-h">Automate · OLS<\/h3>/) // automate-all-wording W3
+  assert.doesNotMatch(h, /Automate E2E|Latest E2E/) // W1
   assert.match(h, /<p class="ae-hero"><span class="ae-hero-k">Automated<\/span> <b>30%<\/b> <span>\(6 เคส\)<\/span><\/p>/) // 6 of 20
   assert.match(h, /<p class="ae-hero-sub">To be automated <b>70%<\/b> <span>\(14 เคส\)<\/span> · ทั้งหมด 20 เคส<\/p>/)
   assert.match(h, /aria-label="ทุกเคส Automated 6 จาก 20 เคส \(30%\)"/)
