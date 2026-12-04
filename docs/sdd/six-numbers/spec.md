@@ -42,7 +42,12 @@ Phase 1 = Qase data only (owner popup 4 Dec, "Qase ก่อน แผนงา�
 - **S9** A legend (Automated / To be automated) and the unclassified note sit under the rows; the source note names the Qase project
   and the field meanings (isE2E Yes / No, Automation Status = Automated).
 - **S10** One latest-run line: "รอบทดสอบล่าสุด" with the run title and when it completed (from the loaded run; "ยังไม่มีรอบทดสอบ"
-  when none). Passed / not passed counts stay in the Yes-only status cards below, so no number appears twice.
+  when none). Passed / not passed counts stay in the status cards below, so no number appears twice.
+- **S12** *(4 Dec 2026, owner: the Latest run runs every automated case, E2E or not; pluton-ai-agent qase-latest-run L4 amended, T13.)*
+  The OLS and Pyrite status cards (Total / Passed / Not passed / To be automated) count every case of the project, not only
+  IsE2E = Yes: passed / not passed come from each case's newest result in the Latest run; a case that is not automated is "To be
+  automated". The first card reads "Total cases" and equals the overview's "ทั้งหมด N เคส". The page rejects numbers whose
+  `cases.total` differs from `e2e.projectTotal`. The ticket cards stay Yes-based.
 - **S11** Layout: hero and rows side by side at >= 900 px, stacked below; tokens only, no new colours; links >= 44 px tall;
   nothing clipped at 390 / 900 / 1440 px in light and dark.
 

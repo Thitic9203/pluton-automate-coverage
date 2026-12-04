@@ -226,19 +226,20 @@ test('live R19: ticket card puts "updated automatically" on its own line', async
 // ── spec docs/sdd/e2e-only ──
 test('e2e-only R3/R4/R5: OLS shows the Thai criterion, the unclassified count and the notes filter', async () => {
   const d = sample(4, '2026-12-01T03:00:00.000Z')
-  const { api, content } = load({ view: 'ols', key: OLS_KEY, stored: null, live: async () => ({ ...d, project: 'OLS', e2e: { field: 57, yes: 10, no: 3, unclassified: 7, projectTotal: 20, six: { all: { automated: 6, not: 14 }, yes: { automated: 4, not: 6 }, no: { automated: 1, not: 2 } } } }) })
+  const { api, content } = load({ view: 'ols', key: OLS_KEY, stored: null, live: async () => ({ ...allCases(d, 20), project: 'OLS', e2e: { field: 57, yes: 10, no: 3, unclassified: 7, projectTotal: 20, six: { all: { automated: 6, not: 14 }, yes: { automated: 4, not: 6 }, no: { automated: 1, not: 2 } } } }) })
   await api.renderOls()
   const h = content.innerHTML
   assert.match(h, /เกณฑ์คัดเลือกเคส E2E/)
   assert.match(h, /ISTQB/)
   assert.match(h, /ผ่าน API อย่างเดียว/)
   assert.match(h, /ยังไม่จัดประเภท 7 จาก 20 เคส/)
-  assert.match(h, /Total E2E cases/)
-  assert.match(h, /only cases with Qase field “IsE2E” = Yes \(10 of 20\)/)
+  assert.match(h, />Total cases</)
+  assert.doesNotMatch(h, /Total E2E cases/)
+  assert.match(h, /every case of the project \(20\); isE2E Yes or No, automated or not/)
 })
 
 test('e2e-only R3: no unclassified figure once every case is classified', async () => {
-  const { api, content } = load({ view: 'ols', key: OLS_KEY, stored: null, live: async () => e2e({ ...sample(4, '2026-12-01T03:00:00.000Z'), project: 'OLS' }, { no: 5, projectTotal: 15 }) })
+  const { api, content } = load({ view: 'ols', key: OLS_KEY, stored: null, live: async () => e2e({ ...allCases(sample(4, '2026-12-01T03:00:00.000Z'), 15), project: 'OLS' }, { yes: 10, no: 5, projectTotal: 15 }) })
   await api.renderOls()
   assert.doesNotMatch(content.innerHTML, /ยังไม่จัดประเภท/)
   assert.match(content.innerHTML, /เกณฑ์คัดเลือกเคส E2E/)
@@ -260,10 +261,11 @@ test('e2e-only R7: MA shows no criterion card and keeps "Total cases"', async ()
 })
 
 // ---- script-prep-flow R17 (pluton-ai-agent, owner 3 Dec 2026): six numbers per project, above the Yes-only status block ----
+const allCases = (d, n) => ({ ...d, cases: { ...d.cases, total: n, waiting: n - d.cases.passed - d.cases.notPassed } }) // status block counts every case: cases.total = e2e.projectTotal
 const SIX = { field: 57, yes: 10, no: 3, unclassified: 7, projectTotal: 20, six: { all: { automated: 6, not: 14 }, yes: { automated: 4, not: 6 }, no: { automated: 1, not: 2 } } }
 
 test('script-prep-flow R17: OLS shows all / Yes / No, each automated vs not, above the status cards; unclassified while > 0', async () => {
-  const d = { ...sample(4, '2026-12-03T03:00:00.000Z'), project: 'OLS', e2e: SIX }
+  const d = { ...allCases(sample(4, '2026-12-03T03:00:00.000Z'), 20), project: 'OLS', e2e: SIX }
   const { api, content } = load({ view: 'ols', key: OLS_KEY, stored: null, live: async () => d })
   await api.renderOls()
   const h = content.innerHTML
@@ -291,7 +293,7 @@ test('script-prep-flow R17: OLS shows all / Yes / No, each automated vs not, abo
 
 test('six-numbers S8: percents add to 100; a tiny share reads <0.1 or 0.3 never 0; zero total reads 0 with no fill; no unclassified line at 0', async () => {
   const six = { all: { automated: 1, not: 299 }, yes: { automated: 1, not: 9 }, no: { automated: 0, not: 290 } }
-  const d = { ...sample(4, '2026-12-03T03:00:00.000Z'), project: 'OLS', e2e: { field: 57, yes: 10, no: 290, unclassified: 0, projectTotal: 300, six } }
+  const d = { ...allCases(sample(4, '2026-12-03T03:00:00.000Z'), 300), project: 'OLS', e2e: { field: 57, yes: 10, no: 290, unclassified: 0, projectTotal: 300, six } }
   const { api, content } = load({ view: 'ols', key: OLS_KEY, stored: null, live: async () => d })
   await api.renderOls()
   const h = content.innerHTML

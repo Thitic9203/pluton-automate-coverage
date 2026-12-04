@@ -376,33 +376,31 @@ test('live-qase-tabs R3a: OLS reads "Automation Status" custom field 97, not the
 // ---- spec docs/sdd/e2e-only ----
 const e2e = (id, v, extra = {}) => ({ id, suite_id: 9, automation: 0, custom_fields: [...(v === undefined ? [] : [{ id: 57, value: v }]), ...(extra.f97 ? [{ id: 97, value: '2' }] : []), ...(extra.type ? [{ id: 4, value: extra.type }] : [])] })
 
-test('e2e-only R1/R3: OLS counts only IsE2E = Yes; No and unclassified leave every bucket and are counted apart', async () => {
-  // 1 Yes passed, 2 Yes scripted not run, 3 Yes to be automated, 4 No passed, 5 No scripted, 6/7 unclassified (one failed), 8 empty value
+test('qase-latest-run L4 (4 Dec 2026): OLS status block counts EVERY case; automated Yes and No alike are run, unautomated are to be automated', async () => {
+  // 1 Yes passed, 2 Yes scripted not run, 3 Yes to be automated, 4 No passed, 5 No scripted not run, 6 unclassified to be automated, 7 unclassified failed, 8 empty value to be automated
   const cases = [e2e(1, '1', { f97: 1, type: '1' }), e2e(2, '1', { f97: 1, type: '2' }), e2e(3, '1'), e2e(4, '2', { f97: 1, type: '1' }), e2e(5, '2', { f97: 1 }), e2e(6), e2e(7, undefined, { f97: 1 }), e2e(8, '')]
   const runs = [run(5, '2026-12-01 10:00:00', [1, 4, 7])]
   const results = { 5: [{ case_id: 1, status: 'passed' }, { case_id: 4, status: 'passed' }, { case_id: 7, status: 'failed' }] }
   const o = await core.buildOlsOverview({ fetchJson: ovMock({ cases, runs, results }), now: NOW2 })
-  assert.deepEqual([o.cases.total, o.cases.passed, o.cases.notPassed, o.cases.waiting], [3, 1, 1, 1])
-  assert.deepEqual([o.breakdown.failed, o.breakdown.notRun], [0, 1])
+  assert.deepEqual([o.cases.total, o.cases.passed, o.cases.notPassed, o.cases.waiting], [8, 2, 3, 3])
+  assert.deepEqual([o.breakdown.failed, o.breakdown.notRun], [1, 2])
   assert.deepEqual(o.e2e, { field: 57, yes: 3, no: 2, unclassified: 3, projectTotal: 8, six: { all: { automated: 5, not: 3 }, yes: { automated: 2, not: 1 }, no: { automated: 2, not: 0 } } })
-  assert.equal(o.types.reduce((s, t) => s + t.total, 0), 3)
-  assert.deepEqual(o.types.filter(t => t.total).map(t => [t.key, t.total]), [['happyPath', 1], ['failureScenario', 1], ['empty', 1]])
+  assert.equal(o.types.reduce((s, t) => s + t.total, 0), 8)
 })
 
-test('e2e-only R1: Pyrite counts only IsE2E = Yes, scripted ids and automated runs still apply', async () => {
+test('qase-latest-run L4 (4 Dec 2026): Pyrite status block counts every case of the Latest run, isE2E Yes or No', async () => {
   const cases = [e2e(1, '1'), e2e(2, '1'), e2e(3, '2'), e2e(4)]
   const runs = [run(11, '2026-12-01 10:00:00', [1, 3, 4], 'Latest E2E Automation Testing')]
   const results = { 11: [{ case_id: 1, status: 'passed' }, { case_id: 3, status: 'passed' }, { case_id: 4, status: 'failed' }] }
   const o = await core.buildPyriteOverview({ fetchJson: ovMock({ cases: cases.map(c => f97(c)), runs, results }), now: NOW2 })
-  assert.deepEqual([o.cases.total, o.cases.passed, o.cases.notPassed, o.cases.waiting, o.breakdown.notRun], [2, 1, 1, 0, 1])
+  assert.deepEqual([o.cases.total, o.cases.passed, o.cases.notPassed, o.cases.waiting, o.breakdown.notRun], [4, 2, 2, 0, 1])
   assert.deepEqual(o.e2e, { field: 57, yes: 2, no: 1, unclassified: 1, projectTotal: 4, six: { all: { automated: 4, not: 0 }, yes: { automated: 2, not: 0 }, no: { automated: 1, not: 0 } } })
 })
 
-test('e2e-only edge: every case unclassified -> zero E2E total, no run, sum check holds', async () => {
+test('qase-latest-run L4 (4 Dec 2026): every case unclassified still counts in the status block; sum check holds', async () => {
   const o = await core.buildOlsOverview({ fetchJson: ovMock({ cases: [e2e(1), e2e(2)], runs: [run(5, '2026-12-01 10:00:00', [1])], results: { 5: [{ case_id: 1, status: 'passed' }] } }), now: NOW2 })
-  assert.deepEqual([o.cases.total, o.cases.passed, o.cases.notPassed, o.cases.waiting], [0, 0, 0, 0])
+  assert.deepEqual([o.cases.total, o.cases.passed, o.cases.notPassed, o.cases.waiting], [2, 1, 0, 1])
   assert.deepEqual(o.e2e, { field: 57, yes: 0, no: 0, unclassified: 2, projectTotal: 2, six: { all: { automated: 0, not: 2 }, yes: { automated: 0, not: 0 }, no: { automated: 0, not: 0 } } })
-  assert.equal(o.run, null)
 })
 
 test('e2e-only edge: a numeric field 57 value is read as text', async () => {

@@ -1267,7 +1267,7 @@ function fillLatestRun(tab) {
 // script-prep-flow R17: and e2e.six { all, yes, no } × { automated, not } that matches those totals
 const pairOk = (p, total) => Boolean(p) && Number.isInteger(p.automated) && Number.isInteger(p.not) && p.automated >= 0 && p.not >= 0 && p.automated + p.not === total
 const sixValid = e => Boolean(e.six) && pairOk(e.six.all, e.projectTotal) && pairOk(e.six.yes, e.yes) && pairOk(e.six.no, e.no)
-const e2eValid = d => { const e = d && d.e2e; return Boolean(e) && [e.yes, e.no, e.unclassified, e.projectTotal].every(Number.isInteger) && e.yes + e.no + e.unclassified === e.projectTotal && e.yes === d.cases.total && sixValid(e) }
+const e2eValid = d => { const e = d && d.e2e; return Boolean(e) && [e.yes, e.no, e.unclassified, e.projectTotal].every(Number.isInteger) && e.yes + e.no + e.unclassified === e.projectTotal && e.projectTotal === d.cases.total && sixValid(e) }
 const liveValid = (tab, d) => maValid(d) && (!tab.e2e || e2eValid(d))
 function readLiveCache(tab) {
   try { const d = JSON.parse(localStorage.getItem(tab.cacheKey) || 'null'); return liveValid(tab, d) ? d : null } catch { return null }
@@ -1377,7 +1377,7 @@ function paintLive(tab, d, refresh, animate) {
     ${tab.e2e ? overviewCard(d.e2e, tab, d.run, fmt) : ''}
     <div class="ols-cards">
       <div class="card">
-        <div class="card-label">${tab.e2e ? 'Total E2E cases' : 'Total cases'}</div>
+        <div class="card-label">Total cases</div>
         <div class="card-value">${n(c.total)}<span class="ols-pct" aria-hidden="true">&nbsp;</span></div>
         <div class="card-sub" aria-hidden="true">&nbsp;</div>
       </div>
@@ -1417,7 +1417,7 @@ function paintLive(tab, d, refresh, animate) {
         <dt>Measured</dt><dd>${escapeHtml(formatBkkTime(new Date(d.measuredAt)))}${refresh === 'updating' ? ' <span class="ols-scope ma-refresh">· updating from Qase…</span>' : refresh ? ` <span class="ols-scope ma-refresh">· update ${escapeHtml(refresh)} — showing the last numbers</span>` : ''}</dd>
         <dt>Pass results from</dt><dd>${r ? `latest: ${escapeHtml(r.title || '')} · started ${fmt(r.startedAt)} · completed ${fmt(r.completedAt)} · ${d.runsUsed} completed run${d.runsUsed === 1 ? '' : 's'} used, each case from its newest` : 'no completed run in Qase yet — every automated case reads NOT RUN'}</dd>
         <dt>Case source</dt><dd>${tab.source}</dd>${tab.e2e ? `
-        <dt>Cases counted</dt><dd>status cards: only cases with Qase field “IsE2E” = Yes (${d.e2e.yes} of ${d.e2e.projectTotal}); No and unclassified cases are not counted there · automation coverage: every case</dd>` : ''}
+        <dt>Cases counted</dt><dd>every case of the project (${d.e2e.projectTotal}); isE2E Yes or No, automated or not</dd>` : ''}
 ${tab.latest ? `        <dt>Latest run</dt><dd id="latest-run-note" data-latest-note>${latestRunNote(tab)}</dd>
 ` : ''}        <dt>Qase</dt><dd><a class="ols-report-link" href="https://app.qase.io/project/${tab.project}" target="_blank" rel="noopener noreferrer">Open project ${tab.project} in Qase ↗</a></dd>
       </dl>
@@ -1479,7 +1479,7 @@ function e2eCard(e) {
     <section class="chart-card e2e-card" lang="th" aria-labelledby="e2e-h">
       <h3 id="e2e-h">เกณฑ์คัดเลือกเคส E2E</h3>
       <dl class="e2e-figs">
-        ${fig('เคส E2E (Yes) ที่นับบนแท็บนี้', e.yes, 'e2e-yes')}
+        ${fig('เคส E2E (Yes)', e.yes, 'e2e-yes')}
         ${e.unclassified > 0 ? fig('ยังไม่จัดประเภท', e.unclassified, 'e2e-wait') : ''}
       </dl>
       ${e.unclassified > 0 ? `<p class="e2e-note">ยังไม่จัดประเภท ${e.unclassified} จาก ${e.projectTotal} เคส — ยังไม่นับเป็น E2E จนกว่าจะจัดประเภทเสร็จ</p>` : ''}
