@@ -2,7 +2,7 @@
 // Run: node --test scripts/*.test.mjs
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { ticketKeysOf, e2eTicketFigure, qaseCases, jiraFilterKeys } from '../lib/e2e-tickets-core.mjs'
+import { ticketKeysOf, ticketFigure, qaseCases, jiraFilterKeys } from '../lib/e2e-tickets-core.mjs'
 import { e2eOf } from '../public/ma-progress-core.mjs'
 
 const kase = (id, tags, e2e, extra = {}) => ({
@@ -17,34 +17,36 @@ test('R11: tag keys — Pyrite reads PYR-n and the old NCBS-n as PYR-n; other ta
   assert.deepEqual(ticketKeysOf({ id: 4 }, 'Pyrite'), [])
 })
 
-test('R11–R13: denominator = Done tickets with a Yes case; numerator = automated Yes case; unclassified apart', () => {
+// automate-all-wording W6 (owner 4 Dec 2026): every case is automated, so isE2E never decides the ticket figure.
+test('W6: denominator = Done tickets with any linked case; numerator = any automated linked case, isE2E Yes, No or empty', () => {
   const cases = [
-    kase(1, ['PYR-1'], '1'), kase(2, ['PYR-1'], '2'), // PYR-1: Yes, not automated -> done only
-    kase(3, ['PYR-2'], '1'), kase(4, ['NCBS-2'], '2'), // PYR-2: Yes automated (id 3) -> done + automated
-    kase(5, ['PYR-3'], '2'), kase(6, ['PYR-3'], '2'), // PYR-3: all No (one automated) -> out
-    kase(7, ['PYR-4'], undefined), kase(8, ['PYR-4'], '2'), // PYR-4: no Yes, one unclassified -> unclassified
-    kase(9, ['PYR-5'], '1'), // PYR-5: Yes automated but not Done -> out
-    kase(10, ['PYR-6'], ''), // PYR-6: empty value = unclassified
+    kase(1, ['PYR-1'], '1'), kase(2, ['PYR-1'], '2'), // PYR-1: linked, nothing automated -> done only
+    kase(3, ['PYR-2'], '1'), kase(4, ['NCBS-2'], '2'), // PYR-2: automated Yes case (id 3) -> done + automated
+    kase(5, ['PYR-3'], '2'), kase(6, ['PYR-3'], '2'), // PYR-3: automated No case (id 5) -> done + automated
+    kase(7, ['PYR-4'], undefined), // PYR-4: unclassified, automated -> done + automated
+    kase(9, ['PYR-5'], '1'), // PYR-5: automated but not Done -> out
+    kase(10, ['PYR-6'], ''), // PYR-6: empty isE2E, not automated -> done only
   ]
-  const automated = new Set([3, 5, 9])
-  const f = e2eTicketFigure({ doneKeys: ['PYR-1', 'PYR-2', 'PYR-3', 'PYR-4', 'PYR-6', 'PYR-8'], cases, project: 'Pyrite', isAutomated: c => automated.has(c.id) })
-  assert.deepEqual([f.done, f.withAutomatedCase, f.percent, f.unclassified, f.doneInScope], [2, 1, 50, 2, 6])
-  assert.deepEqual(f.automatedKeys, ['PYR-2'])
+  const automated = new Set([3, 5, 7, 9])
+  const f = ticketFigure({ doneKeys: ['PYR-1', 'PYR-2', 'PYR-3', 'PYR-4', 'PYR-6', 'PYR-8'], cases, project: 'Pyrite', isAutomated: c => automated.has(c.id) })
+  assert.deepEqual([f.done, f.withAutomatedCase, f.percent, f.unclassified, f.doneInScope], [5, 3, 60, 0, 6])
+  assert.deepEqual(f.automatedKeys, ['PYR-2', 'PYR-3', 'PYR-4'])
 })
 
-test('R12: a ticket whose only automated case is No does not count as automated', () => {
-  const f = e2eTicketFigure({ doneKeys: ['OLS-9'], cases: [kase(1, ['OLS-9'], '1'), kase(2, ['OLS-9'], '2', { f97: 1 })], project: 'OLS',
+test('W6: a ticket whose only automated case is No counts as automated', () => {
+  const f = ticketFigure({ doneKeys: ['OLS-9'], cases: [kase(1, ['OLS-9'], '1'), kase(2, ['OLS-9'], '2', { f97: 1 })], project: 'OLS',
     isAutomated: c => c.custom_fields.some(x => x.id === 97 && x.value === '2') })
-  assert.deepEqual([f.done, f.withAutomatedCase, f.percent], [1, 0, 0])
+  assert.deepEqual([f.done, f.withAutomatedCase, f.percent], [1, 1, 100])
 })
 
-test('R11: no Done ticket with a Yes case -> 0 of 0 at 0%, duplicates in the Jira list counted once', () => {
-  const f = e2eTicketFigure({ doneKeys: ['OLS-1', 'OLS-1'], cases: [kase(1, ['OLS-1'], '2')], project: 'OLS', isAutomated: () => true })
+test('W6: no Done ticket with a linked case -> 0 of 0 at 0%, duplicates in the Jira list counted once', () => {
+  const f = ticketFigure({ doneKeys: ['OLS-1', 'OLS-1'], cases: [kase(1, ['OLS-2'], '2')], project: 'OLS', isAutomated: () => true })
   assert.deepEqual([f.done, f.withAutomatedCase, f.percent, f.unclassified, f.doneInScope], [0, 0, 0, 0, 1])
 })
 
-test('R17: an unknown IsE2E value fails the figure (no number)', () => {
-  assert.throws(() => e2eTicketFigure({ doneKeys: ['OLS-1'], cases: [kase(1, ['OLS-1'], '7')], project: 'OLS', isAutomated: () => false }), /IsE2E value "7"/)
+test('W6: an unknown isE2E value no longer blocks the ticket figure (isE2E is not read)', () => {
+  const f = ticketFigure({ doneKeys: ['OLS-1'], cases: [kase(1, ['OLS-1'], '7')], project: 'OLS', isAutomated: () => false })
+  assert.deepEqual([f.done, f.withAutomatedCase], [1, 0])
 })
 
 test('e2e-only R1 (OCR Low on #49): a padded or numeric IsE2E value is read as its option', () => {

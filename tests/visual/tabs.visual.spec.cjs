@@ -34,7 +34,7 @@ const DATA = {
   Pyrite: { // spec docs/sdd/pyrite-tab-pluton R10
     suites: [],
     cases: [...Array(10)].map((_, i) => kase(200 + i, 5, 0, i < 6 ? (i % 4) + 1 : null)).map(isE2E),
-    runs: [{ id: 9, title: 'Latest E2E Automation Testing', // qase-latest-run-link K7: the run the Pyrite tab counts
+    runs: [{ id: 9, title: 'Latest Automation Testing', // qase-latest-run-link K7 + automate-all-wording W4: the run the Pyrite tab counts (new title)
        start_time: '2026-11-28T10:00:00+07:00', end_time: '2026-11-28T10:20:00+07:00', cases: [200, 201, 202, 203] }],
     // K4: the run-search answer is mocked on its own (not derived from runs) so the matrix keeps one empty-state tab
     latestRuns: [{ id: 6, title: 'latest e2e automation testing' }],
@@ -126,7 +126,8 @@ for (const theme of ['light', 'dark']) {
         const crit = p.locator('.e2e-card')
         if (view === 'ma') await expect(crit).toHaveCount(0)
         else {
-          await expect(crit).toContainText('เกณฑ์คัดเลือกเคส E2E')
+          await expect(crit).toContainText('ประเภทเคส (isE2E)') // automate-all-wording W5
+          await expect(crit).toContainText('Automate ทุกเคส')
           await expect(crit).toContainText('ISTQB')
           await expect(crit).toContainText('API อย่างเดียว')
           await expect(crit).toContainText('isE2E: Yes|No — เหตุผล')
@@ -134,11 +135,12 @@ for (const theme of ['light', 'dark']) {
           await expect(crit.locator('.e2e-wait')).toHaveText('1')
           await expect(p.locator('.ols-note')).toContainText('every case of the project')
           await expect(p.locator('.ols-cards .card').first()).toContainText(view === 'ols' ? '12' : '10')
-          // e2e-only R13, R14: the ticket card names the E2E-only scope; OLS fixture has unclassified tickets, Pyrite none
-          const card = p.locator('.chart-card', { hasText: 'Done tickets with an automated E2E case' })
-          await expect(card).toContainText('Counts only Done tickets with at least one E2E (Yes) case')
-          if (view === 'ols') await expect(card).toContainText('ยังไม่จัดประเภท 42 tickets')
-          else await expect(card).not.toContainText('ยังไม่จัดประเภท')
+          // automate-all-wording W6: the ticket card counts any linked case, never an E2E-only scope; no unclassified-ticket line
+          const card = p.locator('.chart-card', { hasText: 'Done tickets with an automated case' })
+          await expect(card).toContainText('Counts Done tickets with at least one linked case, any case type (E2E or not)')
+          await expect(card).not.toContainText('ยังไม่จัดประเภท')
+          // W1: no E2E-scope wording anywhere on the tab
+          await expect(p.locator('#content')).not.toContainText(/Automate E2E|Latest E2E|automated E2E case|เกณฑ์คัดเลือกเคส E2E/)
           // rule 19: no clipped text in the new card
           expect(await crit.evaluate(el => [...el.querySelectorAll('dt, dd, li, p, h3')].filter(n => n.scrollWidth > n.clientWidth + 1).length)).toBe(0)
         }
@@ -150,7 +152,7 @@ for (const theme of ['light', 'dark']) {
           expect(await slot.evaluate(el => getComputedStyle(el).minHeight)).toBe('44px')
           if (view === 'ols') {
             await expect(link).toHaveCount(1)
-            await expect(link).toHaveText('Latest E2E Automation Testing ↗')
+            await expect(link).toHaveText('Latest Automation Testing ↗') // automate-all-wording W4 (fixture still uses the legacy title)
             await expect(link).toHaveAttribute('href', 'https://app.qase.io/run/OLS/dashboard/31')
             await expect(link).toHaveAttribute('target', '_blank')
             await expect(link).toHaveAttribute('rel', /noopener/)
