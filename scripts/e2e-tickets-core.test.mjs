@@ -18,7 +18,7 @@ test('R11: tag keys — Pyrite reads PYR-n and the old NCBS-n as PYR-n; other ta
 })
 
 // automate-all-wording W6 (owner 4 Dec 2026): every case is automated, so isE2E never decides the ticket figure.
-test('W6: denominator = Done tickets with any linked case; numerator = any automated linked case, isE2E Yes, No or empty', () => {
+test('done-tickets-all-scope D1 + W6: denominator = every Done ticket in scope; numerator = any automated linked case, isE2E Yes, No or empty', () => {
   const cases = [
     kase(1, ['PYR-1'], '1'), kase(2, ['PYR-1'], '2'), // PYR-1: linked, nothing automated -> done only
     kase(3, ['PYR-2'], '1'), kase(4, ['NCBS-2'], '2'), // PYR-2: automated Yes case (id 3) -> done + automated
@@ -29,7 +29,7 @@ test('W6: denominator = Done tickets with any linked case; numerator = any autom
   ]
   const automated = new Set([3, 5, 7, 9])
   const f = ticketFigure({ doneKeys: ['PYR-1', 'PYR-2', 'PYR-3', 'PYR-4', 'PYR-6', 'PYR-8'], cases, project: 'Pyrite', isAutomated: c => automated.has(c.id) })
-  assert.deepEqual([f.done, f.withAutomatedCase, f.percent, f.unclassified, f.doneInScope], [5, 3, 60, 0, 6])
+  assert.deepEqual([f.done, f.withAutomatedCase, f.percent, f.unclassified, f.doneInScope], [6, 3, 50, 0, 6]) // done-tickets-all-scope D1, D3: PYR-8 (no linked case) counts as not automated
   assert.deepEqual(f.automatedKeys, ['PYR-2', 'PYR-3', 'PYR-4'])
 })
 
@@ -39,9 +39,9 @@ test('W6: a ticket whose only automated case is No counts as automated', () => {
   assert.deepEqual([f.done, f.withAutomatedCase, f.percent], [1, 1, 100])
 })
 
-test('W6: no Done ticket with a linked case -> 0 of 0 at 0%, duplicates in the Jira list counted once', () => {
+test('done-tickets-all-scope D1/D3: a Done ticket with no linked case -> 0 of 1 at 0%, duplicates in the Jira list counted once', () => {
   const f = ticketFigure({ doneKeys: ['OLS-1', 'OLS-1'], cases: [kase(1, ['OLS-2'], '2')], project: 'OLS', isAutomated: () => true })
-  assert.deepEqual([f.done, f.withAutomatedCase, f.percent, f.unclassified, f.doneInScope], [0, 0, 0, 0, 1])
+  assert.deepEqual([f.done, f.withAutomatedCase, f.percent, f.unclassified, f.doneInScope], [1, 0, 0, 0, 1])
 })
 
 test('W6: an unknown isE2E value no longer blocks the ticket figure (isE2E is not read)', () => {

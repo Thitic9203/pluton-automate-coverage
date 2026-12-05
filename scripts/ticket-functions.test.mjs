@@ -46,7 +46,7 @@ test('R16: /api/ols-tickets = Jira filter 23931 x Qase OLS tags; automate-all-wo
   const res = await olsTickets(ctx('https://x.dev/api/ols-tickets', { JIRA_BASIC: 'a:b', QASE_API_TOKEN: 'qtok' }))
   assert.equal(res.status, 200)
   const b = await res.json()
-  assert.deepEqual([b.done, b.withAutomatedCase, b.percent, b.unclassified, b.doneInScope], [4, 2, 50, 0, 5])
+  assert.deepEqual([b.done, b.withAutomatedCase, b.percent, b.unclassified, b.doneInScope], [5, 2, 40, 0, 5]) // done-tickets-all-scope D1
   assert.deepEqual(b.filters, { automated: 23932, all: 23931 })
   assert.equal(typeof b.measuredAt, 'string')
   assert.equal(JSON.stringify(b).includes('OLS-'), false) // counts only, no ticket key

@@ -1350,7 +1350,7 @@ async function ticketsCard(url, automatedFilter, allFilter) {
         <div class="ols-big">${t.percent}%</div>
         <div class="card-sub">${t.withAutomatedCase} of ${t.done} tickets</div>
         <div class="card-sub">updated automatically, measured ${escapeHtml(formatBkkTime(new Date(t.measuredAt)))}</div>
-        <div class="card-sub">Counts Done tickets with at least one linked case, any case type (E2E or not); ${t.doneInScope} Done tickets in the Jira scope. The automated-case filter holds exactly the tickets counted here.</div>`)
+        <div class="card-sub">Counts every Done ticket in the Jira scope (${t.doneInScope}); a ticket counts as automated when at least one linked case is automated, any case type (E2E or not). The automated-case filter holds exactly the tickets counted as automated.</div>`)
   } catch (e) {
     return shell(`<div class="card-sub">Ticket figure not available (${escapeHtml(e.message)}).</div>`)
   }
