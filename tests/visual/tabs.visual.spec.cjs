@@ -19,7 +19,8 @@ const isE2E = (c, i, all) => i === all.length - 1 ? c : { ...c, custom_fields: [
 const DATA = {
   MA: {
     suites: [{ id: 1, title: 'MICA1', parent_id: null }, { id: 2, title: 'EVMS', parent_id: null }],
-    cases: [...Array(20)].map((_, i) => kase(i + 1, i % 2 ? 2 : 1, 0, (i % 4) + 1)),
+    // ma-tab-same-layout M1, M2: MA reads field 97 and field 57 like OLS / Pyrite; 14 automated, IsE2E on all but the last
+    cases: [...Array(20)].map((_, i) => kase(i + 1, i % 2 ? 2 : 1, i < 14 ? 2 : 0, (i % 4) + 1)).map(isE2E),
     runs: [{ id: 2, title: 'Fixture run', start_time: '2026-10-28T12:00:00+07:00', end_time: '2026-10-28T12:30:00+07:00', cases: [1, 2, 3, 4, 5, 6, 7] }],
     results: { 2: [1, 2, 3, 4, 5, 6].map(id => ({ case_id: id, status: 'passed' })).concat([{ case_id: 7, status: 'failed' }]) },
   },
@@ -122,10 +123,9 @@ for (const theme of ['light', 'dark']) {
           document.querySelector('.ols-note dd').textContent = '28/Oct/2026 12:00 PM'
         })
         expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
-        // spec docs/sdd/e2e-only R3–R5, R7: criterion text and counts on OLS / Pyrite only; notes row names the filter
+        // spec docs/sdd/e2e-only R3–R5 + ma-tab-same-layout M3, M4 (supersedes R7): criterion text and counts on every tab
         const crit = p.locator('.e2e-card')
-        if (view === 'ma') await expect(crit).toHaveCount(0)
-        else {
+        {
           await expect(crit).toContainText('ประเภทเคส (isE2E)') // automate-all-wording W5
           await expect(crit).toContainText('Automate ทุกเคส')
           await expect(crit).toContainText('ISTQB')
@@ -133,12 +133,16 @@ for (const theme of ['light', 'dark']) {
           await expect(crit).toContainText('isE2E: Yes|No — เหตุผล')
           await expect(crit.locator('.e2e-fig')).toHaveCount(2) // owner 2 Dec 2026: No and project-total figures removed
           await expect(crit.locator('.e2e-wait')).toHaveText('1')
-          await expect(p.locator('.ols-note')).toContainText('every case of the project')
-          await expect(p.locator('.ols-cards .card').first()).toContainText(view === 'ols' ? '12' : '10')
+          await expect(p.locator('.ols-note')).toContainText(view === 'ma' ? 'every case of suites MICA1 · EvMS · ELMS · CBMS' : 'every case of the project')
+          await expect(p.locator('.ols-cards .card').first()).toContainText(view === 'ols' ? '12' : view === 'ma' ? '20' : '10')
+          await expect(p.locator('.ae-card')).toContainText(`Automate · ${view === 'ma' ? 'MA' : view === 'ols' ? 'OLS' : 'Pyrite'}`)
           // automate-all-wording W6: the ticket card counts any linked case, never an E2E-only scope; no unclassified-ticket line
           const card = p.locator('.chart-card', { hasText: 'Done tickets with an automated case' })
-          await expect(card).toContainText('Counts Done tickets with at least one linked case, any case type (E2E or not)')
-          await expect(card).not.toContainText('ยังไม่จัดประเภท')
+          if (view === 'ma') { await expect(card).toHaveCount(0); await expect(p.locator('#content')).not.toContainText('Jira filter') } // M3
+          else {
+            await expect(card).toContainText('Counts Done tickets with at least one linked case, any case type (E2E or not)')
+            await expect(card).not.toContainText('ยังไม่จัดประเภท')
+          }
           // W1: no E2E-scope wording anywhere on the tab
           await expect(p.locator('#content')).not.toContainText(/Automate E2E|Latest E2E|automated E2E case|เกณฑ์คัดเลือกเคส E2E/)
           // rule 19: no clipped text in the new card
@@ -146,8 +150,7 @@ for (const theme of ['light', 'dark']) {
         }
         // spec docs/sdd/qase-latest-run-link K1, K4, K5: OLS links the newest exact-title run; Pyrite shows the empty state
         const link = p.locator('.latest-run-link'), slot = p.locator('[data-latest-slot]'), note = p.locator('[data-latest-note]')
-        if (view === 'ma') { await expect(slot).toHaveCount(0); await expect(note).toHaveCount(0) }
-        else {
+        {
           await expect(slot).toHaveCount(1)
           expect(await slot.evaluate(el => getComputedStyle(el).minHeight)).toBe('44px')
           if (view === 'ols') {
