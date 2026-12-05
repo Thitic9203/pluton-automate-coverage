@@ -252,7 +252,8 @@ async function buildOverview({ fetchJson: rawFetch, now, project, systems, runFi
   const statusOf = new Map()
   for (const c of own) {
     const res = last.get(c.id)
-    if (!res && !listed.has(c.id) && !isAutomated(c)) { waiting++; statusOf.set(c.id, 'waiting'); continue } // R3
+    // status-follows-automation S1 (owner 5 Dec 2026, replaces live-qase-tabs R3 result-first): not automated = to be automated, whatever a run holds
+    if (!isAutomated(c)) { waiting++; statusOf.set(c.id, 'waiting'); continue }
     const st = String(res?.status || '').toLowerCase()
     if (!st) { notRun++; statusOf.set(c.id, 'notPassed') }
     else if (st === 'passed') { passed++; statusOf.set(c.id, 'passed') }

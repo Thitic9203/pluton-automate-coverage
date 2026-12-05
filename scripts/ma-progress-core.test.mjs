@@ -98,7 +98,7 @@ test('R30: a completed run with status 3 (failed) and an end_time is used', asyn
   assert.equal(o.cases.notPassed, 1)
 })
 
-test('R31/R32/R33: systems counted together; a result in the run wins; no result → NOT RUN or waiting', async () => {
+test('R31/R32/R33 + status-follows-automation S1-S3: not automated → waiting whatever the run holds; automated: result wins, none → NOT RUN', async () => {
   const cases = [kase(1, 1, 2), kase(2, 2, 2), kase(3, 3, 2), kase(4, 3, 2), kase(5, 3, 2), kase(6, 1, 0), kase(7, 3, 1), kase(8, 9, 2)]
   const runs = [{ id: 1, title: 'R', status: 1, end_time: '2026-10-27 10:00:00', start_time: '2026-10-27 09:00:00', cases: [1, 2, 3, 4, 6] }]
   const results = { 1: [
@@ -107,12 +107,14 @@ test('R31/R32/R33: systems counted together; a result in the run wins; no result
   ] }
   const o = await buildMaOverview({ fetchJson: ovMock({ cases, runs, results }), now: NOW2 })
   assert.equal(o.cases.total, 8) // ma-every-suite E1: case 8 in suite "Other" counts too
-  assert.equal(o.cases.waiting, 1) // 7 (no result, not automated); case 6 has a passed result → PASSED
-  assert.equal(o.cases.passed, 2) // 1 and 6
+  assert.equal(o.cases.waiting, 2) // status-follows-automation S1: 6 and 7 are not automated; 6's passed result does not count
+  assert.equal(o.cases.passed, 1) // 1
   assert.equal(o.cases.notPassed, 5) // failed 1 + skipped 1 + blocked 1 + not run 2 (cases 5 and 8)
   assert.deepEqual(o.breakdown, { failed: 1, skipped: 1, notRun: 2, other: { blocked: 1 } })
   assert.equal(o.cases.passed + o.cases.notPassed + o.cases.waiting, o.cases.total)
-  assert.equal(o.cases.passedPercent, 25)
+  assert.equal(o.cases.passed + o.cases.notPassed, o.e2e.six.all.automated) // S3: PASSED + NOT PASSED = Automated
+  assert.equal(o.cases.waiting, o.e2e.six.all.not) // S3: TO BE AUTOMATED = hero To be automated
+  assert.equal(o.cases.passedPercent, 12.5)
 })
 
 test('R35: types from custom field 4 with Empty row; shares add to exactly 100.0; bad value hides card', async () => {
@@ -400,7 +402,8 @@ test('qase-latest-run L4 (4 Dec 2026): Pyrite status block counts every case of 
 
 test('qase-latest-run L4 (4 Dec 2026): every case unclassified still counts in the status block; sum check holds', async () => {
   const o = await core.buildOlsOverview({ fetchJson: ovMock({ cases: [e2e(1), e2e(2)], runs: [run(5, '2026-12-01 10:00:00', [1])], results: { 5: [{ case_id: 1, status: 'passed' }] } }), now: NOW2 })
-  assert.deepEqual([o.cases.total, o.cases.passed, o.cases.notPassed, o.cases.waiting], [2, 1, 0, 1])
+  // status-follows-automation S1, S3: neither case is automated (no field 97), so case 1's passed result does not count
+  assert.deepEqual([o.cases.total, o.cases.passed, o.cases.notPassed, o.cases.waiting], [2, 0, 0, 2])
   assert.deepEqual(o.e2e, { field: 57, yes: 0, no: 0, unclassified: 2, projectTotal: 2, six: { all: { automated: 0, not: 2 }, yes: { automated: 0, not: 0 }, no: { automated: 0, not: 0 } } })
 })
 
