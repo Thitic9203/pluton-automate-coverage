@@ -1,5 +1,7 @@
 # Spec — Both tabs follow the latest Qase test runs with no deploy
 
+> Superseded in part (5 Dec 2026): MA project scope = every suite (docs/sdd/ma-every-suite E1); R3 classification = not automated is always to be automated (docs/sdd/status-follows-automation S1–S3).
+
 Status: owner order 2026-10-28 ("จัดการให้ครบ มันต้องออโตถ้ามีเทสรันใหม่ ใน qase.io มันจะแสดงผลล่าสุด ใหม่เลย
 ในบอร์ดทั้งสองแท้ป แบบไม่ต้องดีพอยใหม่"). Production only (CLAUDE.md).
 

@@ -1,5 +1,7 @@
 # Spec — "MICA 1 · EvMS · ELMS · CBMS" tab (Qase project MA)
 
+> Superseded in part (5 Dec 2026): the MICA overview counts every suite of project MA, not only MICA1 · EVMS · ELMS · CBMS — see docs/sdd/ma-every-suite (E1–E4). The per-system build (R4–R9) is unchanged.
+
 Status: draft for implementation · owner order 2026-10-21, corrected the same day to **one tab** holding all
 four systems (not four tabs).
 
