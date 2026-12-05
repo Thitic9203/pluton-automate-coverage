@@ -1,5 +1,7 @@
 # ma-tab-same-layout — spec
 
+> Superseded in part (5 Dec 2026): M4 "Cases counted" names every case of project MA, not four suites — see docs/sdd/ma-every-suite E4.
+
 Owner 5 Dec 2026: "ปรับให้ tab แรกแสดงข้อมูลโดยใช้แนวทางและรูปแบบเดียวกับ 2 tab ที่เหลือ แต่ต่างกันที่ ไม่มี jira filter section",
 then "เพิ่มฟิลด์เองและอัปเดตมาให้เสร็จเลย" and "อัปเดต Y N ให้เลยของโปรเจ็คนั้น". Supersedes e2e-only R7 (MA had no isE2E card).
 

@@ -147,7 +147,7 @@ function shares(totals, sum) {
 export function buildMaOverview({ fetchJson, now = new Date() }) {
   // ma-tab-same-layout M1, M2 (owner 5 Dec 2026): same field-97 automated + field-57 isE2E six numbers as OLS and Pyrite
   // ma-every-suite E1, E2 (owner 5 Dec 2026 "นับทุก suite"): every suite of MA, so the total equals the Qase repository
-  return buildOverview({ fetchJson, now, project: PROJECT, systems: null, automatedIf: automationStatusAutomated, e2eOnly: true })
+  return buildOverview({ fetchJson, now, project: PROJECT, automatedIf: automationStatusAutomated, e2eOnly: true })
 }
 
 /** Spec live-qase-tabs: every case in Qase project OLS. */
@@ -157,7 +157,7 @@ const AUTOMATION_STATUS_FIELD = 97
 export const automationStatusAutomated = c => (c.custom_fields || []).some(f => Number(f.id) === AUTOMATION_STATUS_FIELD && f.value != null &&
   (Array.isArray(f.value) ? f.value : String(f.value).split(',')).some(v => String(v).trim() === '2'))
 export function buildOlsOverview({ fetchJson, now = new Date() }) {
-  return buildOverview({ fetchJson, now, project: 'OLS', systems: null, automatedIf: automationStatusAutomated, e2eOnly: true })
+  return buildOverview({ fetchJson, now, project: 'OLS', automatedIf: automationStatusAutomated, e2eOnly: true })
 }
 
 /** Spec pyrite-tab-pluton R2: every case in Qase project Pyrite. */
@@ -166,7 +166,7 @@ export function buildOlsOverview({ fetchJson, now = new Date() }) {
 // qase-latest-run-link K7 (pluton-ai-agent qase-latest-run L12): the automated run is the one recreated run titled exactly
 // LATEST_RUN_TITLE (defined below, hoisted at call time); the old "Pyrite Automate ·" rounds are deleted by L8.
 export async function buildPyriteOverview({ fetchJson, now = new Date() }) {
-  return buildOverview({ fetchJson, now, project: 'Pyrite', systems: null, runFilter: r => isLatestRunTitle(r.title), automatedIf: automationStatusAutomated, e2eOnly: true })
+  return buildOverview({ fetchJson, now, project: 'Pyrite', runFilter: r => isLatestRunTitle(r.title), automatedIf: automationStatusAutomated, e2eOnly: true })
 }
 
 // Spec e2e-only R1, R3, R6: Qase custom field 57 "IsE2E" (selectbox "1" Yes, "2" No); no entry or empty = unclassified.
@@ -181,10 +181,9 @@ export function e2eOf(c) { // exported for lib/e2e-tickets-core.mjs (e2e-only R1
 }
 
 // Spec live-qase-tabs R2–R4: each case takes its result from the newest completed run that lists it.
-async function buildOverview({ fetchJson: rawFetch, now, project, systems, runFilter = null, automated = null, automatedIf = null, e2eOnly = false }) {
+async function buildOverview({ fetchJson: rawFetch, now, project, runFilter = null, automated = null, automatedIf = null, e2eOnly = false }) {
   const fetchJson = limited(rawFetch, MAX_IN_FLIGHT) // tab-load-5s R4: one in-flight cap for the whole tab load
-  const [suites, cases, allRuns] = await Promise.all([ // tab-load-5s R2
-    systems ? fetchAll(fetchJson, `/suite/${project}`) : [],
+  const [cases, allRuns] = await Promise.all([ // tab-load-5s R2
     fetchAll(fetchJson, `/case/${project}`),
     fetchAll(fetchJson, `/run/${project}?status=complete&include=cases`),
   ])
@@ -192,23 +191,7 @@ async function buildOverview({ fetchJson: rawFetch, now, project, systems, runFi
   const automatedSet = automated ? await automated : null
   const isAutomated = c => automatedSet ? automatedSet.has(c.id) : automatedIf ? automatedIf(c) : c.automation === AUTOMATED
 
-  let own = cases
-  if (systems) {
-    const children = new Map()
-    for (const s of suites) {
-      const p = s.parent_id || 0
-      if (!children.has(p)) children.set(p, [])
-      children.get(p).push(s.id)
-    }
-    const inSystems = new Set()
-    for (const key of systems) {
-      const root = suites.find(s => !s.parent_id && norm(s.title) === key)
-      if (!root) continue
-      const stack = [root.id]
-      while (stack.length) { const id = stack.pop(); inSystems.add(id); stack.push(...(children.get(id) || [])) }
-    }
-    own = cases.filter(c => inSystems.has(c.suite_id))
-  }
+  const own = cases // ma-every-suite E1: every tab counts every case of its project
   let e2e // OLS and Pyrite: the e2e block carries the six numbers; the status block counts every case (qase-latest-run L4, owner 4 Dec 2026)
   if (e2eOnly) {
     // script-prep-flow R17: six numbers over every case — all / Yes / No, each automated (field 97) vs not
@@ -235,7 +218,7 @@ async function buildOverview({ fetchJson: rawFetch, now, project, systems, runFi
     for (const id of mine) pending.delete(id)
   }
   const planned = await Promise.all(plan.map(({ r }) => fetchAll(fetchJson, `/result/${project}?run=${r.id}`)))
-  const last = new Map(), listed = new Set()
+  const last = new Map()
   const latest = plan.length ? plan[0].r : null, runsUsed = plan.length
   plan.forEach(({ mine }, i) => { // newest first, as before
     const take = new Set(mine)
@@ -244,7 +227,6 @@ async function buildOverview({ fetchJson: rawFetch, now, project, systems, runFi
       const prev = last.get(res.case_id)
       if (!prev || String(res.end_time || '') >= String(prev.end_time || '')) last.set(res.case_id, res)
     }
-    for (const id of mine) listed.add(id)
   })
 
   let passed = 0, waiting = 0, failed = 0, skipped = 0, notRun = 0

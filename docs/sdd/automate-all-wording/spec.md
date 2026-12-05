@@ -1,5 +1,7 @@
 # Spec: automate-all-wording
 
+> Superseded in part (5 Dec 2026): the W6 denominator is every Done ticket of the scope filter, not only those with a linked case — see docs/sdd/done-tickets-all-scope (D1–D5).
+
 Owner 4 Dec 2026 (chat, screenshot of the OLS tab with four places circled):
 "ทุกจุดที่เคยเป็นคำว่า E2E เช่นที่เราวง ต้องปรับ คำและ logic ฟิลเตอร์มาใหม่ เพราะไม่ใช่สโคปแค่ e2e แล้ว มันคือ automate ทุกเคส
 ว่าจะ e2e หรือไม่ e2e ก็ตาม · ทุกจุดในบอร์ดอย่าสื่อความผิด", then "ทุกแทปเลยนะ แก้มา" and
