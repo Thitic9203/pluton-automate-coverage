@@ -140,7 +140,7 @@ for (const theme of ['light', 'dark']) {
           const card = p.locator('.chart-card', { hasText: 'Done tickets with an automated case' })
           if (view === 'ma') { await expect(card).toHaveCount(0); await expect(p.locator('#content')).not.toContainText('Jira filter') } // M3
           else {
-            await expect(card).toContainText('Counts Done tickets with at least one linked case, any case type (E2E or not)')
+            await expect(card).toContainText('Counts every Done ticket in the Jira scope')
             await expect(card).not.toContainText('ยังไม่จัดประเภท')
           }
           // W1: no E2E-scope wording anywhere on the tab

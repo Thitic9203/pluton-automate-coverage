@@ -106,9 +106,9 @@ test('e2e-only R16: OLS ticket card reads /api/ols-tickets on every open, automa
   const h = content.innerHTML
   assert.match(h, /30 of 120 tickets<\/div>[\s\S]*updated automatically/) // live-qase-tabs R19: own line
   assert.match(h, /<h3>Done tickets with an automated case<\/h3>/)
-  assert.match(h, /Counts Done tickets with at least one linked case, any case type \(E2E or not\)/)
+  assert.match(h, /Counts every Done ticket in the Jira scope \(684\); a ticket counts as automated when at least one linked case is automated, any case type \(E2E or not\)/) // done-tickets-all-scope D4
   assert.doesNotMatch(h, /automated E2E case|E2E \(Yes\) case/)
-  assert.match(h, /684 Done tickets in the Jira scope/)
+  assert.doesNotMatch(h, /at least one linked case, any case type/) // done-tickets-all-scope D4: old W6 wording gone
   assert.doesNotMatch(h, /ยังไม่จัดประเภท \d+ tickets/)
   assert.doesNotMatch(h, /over 2 h|site-data/)
   await api.renderOls()
