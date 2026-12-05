@@ -143,10 +143,11 @@ function shares(totals, sum) {
   return tenths.map(t => t / 10)
 }
 
-/** R31–R36: the four systems counted together, in the OLS card vocabulary. */
+/** R31–R36: every case of project MA counted together, in the OLS card vocabulary. */
 export function buildMaOverview({ fetchJson, now = new Date() }) {
   // ma-tab-same-layout M1, M2 (owner 5 Dec 2026): same field-97 automated + field-57 isE2E six numbers as OLS and Pyrite
-  return buildOverview({ fetchJson, now, project: PROJECT, systems: SYSTEMS, automatedIf: automationStatusAutomated, e2eOnly: true })
+  // ma-every-suite E1, E2 (owner 5 Dec 2026 "นับทุก suite"): every suite of MA, so the total equals the Qase repository
+  return buildOverview({ fetchJson, now, project: PROJECT, systems: null, automatedIf: automationStatusAutomated, e2eOnly: true })
 }
 
 /** Spec live-qase-tabs: every case in Qase project OLS. */

@@ -106,13 +106,13 @@ test('R31/R32/R33: systems counted together; a result in the run wins; no result
     { case_id: 4, status: 'blocked' }, { case_id: 6, status: 'passed' }, // 6 is not automated → still waiting
   ] }
   const o = await buildMaOverview({ fetchJson: ovMock({ cases, runs, results }), now: NOW2 })
-  assert.equal(o.cases.total, 7) // case 8 is in "Other", not a system
+  assert.equal(o.cases.total, 8) // ma-every-suite E1: case 8 in suite "Other" counts too
   assert.equal(o.cases.waiting, 1) // 7 (no result, not automated); case 6 has a passed result → PASSED
   assert.equal(o.cases.passed, 2) // 1 and 6
-  assert.equal(o.cases.notPassed, 4) // failed 1 + skipped 1 + blocked 1 + not run 1 (case 5)
-  assert.deepEqual(o.breakdown, { failed: 1, skipped: 1, notRun: 1, other: { blocked: 1 } })
+  assert.equal(o.cases.notPassed, 5) // failed 1 + skipped 1 + blocked 1 + not run 2 (cases 5 and 8)
+  assert.deepEqual(o.breakdown, { failed: 1, skipped: 1, notRun: 2, other: { blocked: 1 } })
   assert.equal(o.cases.passed + o.cases.notPassed + o.cases.waiting, o.cases.total)
-  assert.equal(o.cases.passedPercent, 28.6)
+  assert.equal(o.cases.passedPercent, 25)
 })
 
 test('R35: types from custom field 4 with Empty row; shares add to exactly 100.0; bad value hides card', async () => {
@@ -279,14 +279,14 @@ test('tab-load-5s R1: a run result list is sized by Qase "filtered", not the pro
   assert.deepEqual([o.cases.passed, o.cases.notPassed], [1, 1])
 })
 
-test('tab-load-5s R2: suites, cases and runs are requested together', async () => {
+test('tab-load-5s R2 + ma-every-suite E1: cases and runs are requested together; MA needs no suite list', async () => {
   const base = ovMock({ cases: [kase(1, 1, 2)], runs: [] })
   const started = []
   let release
   const gate = new Promise(r => { release = r })
   const p = buildMaOverview({ fetchJson: async path => { started.push(path.split('?')[0].split('/')[1]); await gate; return base(path) }, now: NOW2 })
   await new Promise(r => setTimeout(r, 10))
-  assert.deepEqual([...new Set(started)].sort(), ['case', 'run', 'suite'])
+  assert.deepEqual([...new Set(started)].sort(), ['case', 'run'])
   release(); await p
 })
 
@@ -413,18 +413,20 @@ test('e2e-only R6: an unknown IsE2E value fails the build with the reason', asyn
   await assert.rejects(core.buildOlsOverview({ fetchJson: ovMock({ cases: [e2e(1, '1'), e2e(2, '3')] }), now: NOW2 }), /IsE2E value "3"/)
 })
 
-// ma-tab-same-layout M1, M2 (supersedes e2e-only R7): MA reads field 97 and field 57 over its four suites, like OLS and Pyrite
-test('ma-tab-same-layout M1/M2: MA six numbers from field 97 + field 57; the built-in automation value is not read; other suites out', async () => {
+// ma-tab-same-layout M1, M2 (supersedes e2e-only R7): MA reads field 97 and field 57, like OLS and Pyrite
+// ma-every-suite E1, E2 (owner 5 Dec 2026 "นับทุก suite"): every root suite counts, not only MICA1/EVMS/ELMS/CBMS
+test('ma-tab-same-layout M1/M2 + ma-every-suite E1/E2: MA six numbers from field 97 + field 57; every suite counted', async () => {
   const cases = [
     { id: 1, suite_id: 1, automation: 0, custom_fields: [{ id: 57, value: '2' }, { id: 97, value: '2' }] }, // No, automated by 97
     { id: 2, suite_id: 2, automation: 2, custom_fields: [{ id: 57, value: '1' }, { id: 97, value: '3' }] }, // Yes, built-in says automated, 97 To be Automated
     { id: 3, suite_id: 3, automation: 0, custom_fields: [] }, // unclassified
-    { id: 4, suite_id: 9, automation: 2, custom_fields: [{ id: 57, value: '1' }, { id: 97, value: '2' }] }, // suite Other: not counted
+    { id: 4, suite_id: 9, automation: 2, custom_fields: [{ id: 57, value: '1' }, { id: 97, value: '2' }] }, // suite Other: counted (E1)
+    { id: 5, suite_id: 77, automation: 0, custom_fields: [{ id: 57, value: '2' }, { id: 97, value: '3' }] }, // suite not in the list yet: counted (E2)
   ]
   const o = await buildMaOverview({ fetchJson: ovMock({ cases }), now: NOW2 })
-  assert.equal(o.cases.total, 3)
-  assert.deepEqual(o.e2e.six, { all: { automated: 1, not: 2 }, yes: { automated: 0, not: 1 }, no: { automated: 1, not: 0 } })
+  assert.equal(o.cases.total, 5)
+  assert.deepEqual(o.e2e.six, { all: { automated: 2, not: 3 }, yes: { automated: 1, not: 1 }, no: { automated: 1, not: 1 } })
   assert.equal(o.e2e.unclassified, 1)
-  assert.equal(o.e2e.projectTotal, 3)
-  assert.equal(o.cases.waiting, 2) // case 2 waits: field 97 is not Automated
+  assert.equal(o.e2e.projectTotal, 5)
+  assert.equal(o.cases.waiting, 3) // cases 2 and 5 wait: field 97 is not Automated; case 3 has no 97
 })
