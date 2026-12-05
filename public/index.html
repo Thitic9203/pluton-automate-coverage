@@ -1212,9 +1212,9 @@ function maValid(d) {
 const LIVE_TABS = {
   ma: {
     view: 'ma', cacheKey: 'mica-ma-overview-six', build: 'buildMaOverview', project: 'MA', e2e: true, latest: true, // ma-tab-same-layout M3: OLS/Pyrite layout, no Jira ticket card; new key so a payload without six numbers is never painted
-    counted: n => `every case of suites MICA1 · EvMS · ELMS · CBMS (${n}); isE2E Yes or No, automated or not`,
+    counted: n => `every case of project MA (${n}); isE2E Yes or No, automated or not`,
     title: 'MICA · Automation progress', scope: 'All cases of project MA on Qase.io',
-    source: '<strong>Qase project MA</strong>, suites MICA1 · EvMS · ELMS · CBMS counted together',
+    source: '<strong>Qase project MA</strong>, every suite counted together', // ma-every-suite E4
   },
   ols: {
     view: 'ols', cacheKey: 'pluton-ols-overview-six', build: 'buildOlsOverview', project: 'OLS', e2e: true, latest: true, // script-prep-flow R17: new key (e2e-only R8 pattern), a Yes-only payload never painted as six numbers

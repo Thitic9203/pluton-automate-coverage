@@ -271,7 +271,7 @@ test('ma-tab-same-layout M3/M4: MA shows the Automate overview, the isE2E card a
   assert.match(h, /ประเภทเคส \(isE2E\)/)
   assert.match(h, /data-latest-slot/)
   assert.match(h, />Total cases</)
-  assert.match(h, /every case of suites MICA1 · EvMS · ELMS · CBMS \(20\)/)
+  assert.match(h, /every case of project MA \(20\)/)
   assert.doesNotMatch(h, /Jira filter|Done tickets with an automated case/)
   assert.equal(urls.some(u => /tickets/.test(u)), false)
 })

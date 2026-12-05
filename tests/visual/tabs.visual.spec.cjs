@@ -133,7 +133,7 @@ for (const theme of ['light', 'dark']) {
           await expect(crit).toContainText('isE2E: Yes|No — เหตุผล')
           await expect(crit.locator('.e2e-fig')).toHaveCount(2) // owner 2 Dec 2026: No and project-total figures removed
           await expect(crit.locator('.e2e-wait')).toHaveText('1')
-          await expect(p.locator('.ols-note')).toContainText(view === 'ma' ? 'every case of suites MICA1 · EvMS · ELMS · CBMS' : 'every case of the project')
+          await expect(p.locator('.ols-note')).toContainText(view === 'ma' ? 'every case of project MA' : 'every case of the project')
           await expect(p.locator('.ols-cards .card').first()).toContainText(view === 'ols' ? '12' : view === 'ma' ? '20' : '10')
           await expect(p.locator('.ae-card')).toContainText(`Automate · ${view === 'ma' ? 'MA' : view === 'ols' ? 'OLS' : 'Pyrite'}`)
           // automate-all-wording W6: the ticket card counts any linked case, never an E2E-only scope; no unclassified-ticket line
