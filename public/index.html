@@ -1211,7 +1211,8 @@ function maValid(d) {
 // Both tabs share this renderer (spec docs/sdd/live-qase-tabs); each has its own cache key.
 const LIVE_TABS = {
   ma: {
-    view: 'ma', cacheKey: 'mica-ma-overview', build: 'buildMaOverview', project: 'MA',
+    view: 'ma', cacheKey: 'mica-ma-overview-six', build: 'buildMaOverview', project: 'MA', e2e: true, latest: true, // ma-tab-same-layout M3: OLS/Pyrite layout, no Jira ticket card; new key so a payload without six numbers is never painted
+    counted: n => `every case of suites MICA1 · EvMS · ELMS · CBMS (${n}); isE2E Yes or No, automated or not`,
     title: 'MICA · Automation progress', scope: 'All cases of project MA on Qase.io',
     source: '<strong>Qase project MA</strong>, suites MICA1 · EvMS · ELMS · CBMS counted together',
   },
@@ -1230,7 +1231,7 @@ const liveSeq = { ma: 0, ols: 0, pyrite: 0 }
 let olsTicketsHtml = null
 let pyriteTicketsHtml = null
 // qase-latest-run-link K2: per-tab lookup state of this render { seq, status: 'loading'|'found'|'none'|'failed', run, error }
-const latestRun = { ols: null, pyrite: null }
+const latestRun = { ma: null, ols: null, pyrite: null }
 // core: the module renderLive already imported (one import site in the live block)
 async function lookupLatestRun(tab, seq, core) {
   let next
@@ -1418,7 +1419,7 @@ function paintLive(tab, d, refresh, animate) {
         <dt>Measured</dt><dd>${escapeHtml(formatBkkTime(new Date(d.measuredAt)))}${refresh === 'updating' ? ' <span class="ols-scope ma-refresh">· updating from Qase…</span>' : refresh ? ` <span class="ols-scope ma-refresh">· update ${escapeHtml(refresh)} — showing the last numbers</span>` : ''}</dd>
         <dt>Pass results from</dt><dd>${r ? `latest: ${escapeHtml(runLabel(r.title || ''))} · started ${fmt(r.startedAt)} · completed ${fmt(r.completedAt)} · ${d.runsUsed} completed run${d.runsUsed === 1 ? '' : 's'} used, each case from its newest` : 'no completed run in Qase yet — every automated case reads NOT RUN'}</dd>
         <dt>Case source</dt><dd>${tab.source}</dd>${tab.e2e ? `
-        <dt>Cases counted</dt><dd>every case of the project (${d.e2e.projectTotal}); isE2E Yes or No, automated or not</dd>` : ''}
+        <dt>Cases counted</dt><dd>${tab.counted ? tab.counted(d.e2e.projectTotal) : `every case of the project (${d.e2e.projectTotal}); isE2E Yes or No, automated or not`}</dd>` : ''}
 ${tab.latest ? `        <dt>Latest run</dt><dd id="latest-run-note" data-latest-note>${latestRunNote(tab)}</dd>
 ` : ''}        <dt>Qase</dt><dd><a class="ols-report-link" href="https://app.qase.io/project/${tab.project}" target="_blank" rel="noopener noreferrer">Open project ${tab.project} in Qase ↗</a></dd>
       </dl>

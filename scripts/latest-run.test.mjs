@@ -47,7 +47,7 @@ test('K1: dashboard URL per project, id must be a positive integer', () => {
   assert.equal(latestRunUrl('OLS', 31), 'https://app.qase.io/run/OLS/dashboard/31')
   assert.equal(latestRunUrl('Pyrite', 4), 'https://app.qase.io/run/Pyrite/dashboard/4')
   assert.throws(() => latestRunUrl('OLS', 'abc'))
-  assert.throws(() => latestRunUrl('MA', 3))
+  assert.throws(() => latestRunUrl('CBMS', 3))
 })
 
 // review L1: a round that is still posting (open) must not replace the finished run
@@ -109,5 +109,12 @@ test('K4 (review M3): status false, wrong shapes and a missing count throw (no l
     await assert.rejects(findLatestRun({ fetchJson: fakeSearch([], { body }).fetchJson, project: 'OLS' }), /Latest run/, JSON.stringify(body))
   }
   await assert.rejects(findLatestRun({ fetchJson: async () => { throw new Error('Qase HTTP 503') }, project: 'OLS' }), /503/)
-  await assert.rejects(findLatestRun({ fetchJson: async () => ({}), project: 'MA' }), /project/)
+  await assert.rejects(findLatestRun({ fetchJson: async () => ({}), project: 'CBMS' }), /project/)
+})
+
+// ma-tab-same-layout M3 (owner 5 Dec 2026): the MA tab has the latest-run slot, so MA is an allowed project
+test('ma-tab-same-layout M3: MA run link and search are allowed', async () => {
+  assert.equal(latestRunUrl('MA', 3), 'https://app.qase.io/run/MA/dashboard/3')
+  const run = await findLatestRun({ fetchJson: async () => ({ status: true, result: { total: 0, entities: [] } }), project: 'MA' })
+  assert.equal(run, null)
 })

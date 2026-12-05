@@ -72,7 +72,8 @@ const OV_SUITES = [
   { id: 3, title: 'CBMS', parent_id: null }, { id: 9, title: 'Other', parent_id: null },
 ]
 const cf = v => (v === null ? [] : [{ id: 4, value: v }])
-const kase = (id, suite_id, automation, type = null) => ({ id, suite_id, automation, custom_fields: cf(type) })
+// ma-tab-same-layout M1: MA reads Automated from field 97 now; an automated fixture carries 97 = 2 beside the old automation value
+const kase = (id, suite_id, automation, type = null) => ({ id, suite_id, automation, custom_fields: [...cf(type), ...(automation === 2 ? [{ id: 97, value: '2' }] : [])] })
 function ovMock({ cases, runs = [], results = {} }) {
   const page = (all, url) => {
     const limit = Number(url.searchParams.get('limit')), offset = Number(url.searchParams.get('offset'))
@@ -316,7 +317,7 @@ test('tab-load-5s R3/R4: planned run results load concurrently (max 8 in flight)
 // ── spec docs/sdd/pyrite-automation-only ──
 // qase-latest-run-link K7 (pluton-ai-agent qase-latest-run L12) replaces the "Pyrite Automate ·" run filter of R3/R4
 test('qase-latest-run L12 + script-prep-flow R17: only the "Latest E2E Automation Testing" run counts; field-97 case with no result = not run; others = to be automated', async () => {
-  const cases = [f97(kase(1, 1, 0)), f97(kase(2, 1, 0)), kase(3, 1, 0), kase(4, 1, 2)].map(yes)
+  const cases = [f97(kase(1, 1, 0)), f97(kase(2, 1, 0)), kase(3, 1, 0), { ...kase(4, 1, 0), automation: 2 }].map(yes) // case 4: system automation=2 only, no field 97
   const runs = [
     run(10, '2026-11-20 10:00:00', [1, 3], 'PYR-779 manual retest'),
     run(11, '2026-11-28 20:59:53', [1], 'Latest E2E Automation Testing'),
@@ -412,9 +413,18 @@ test('e2e-only R6: an unknown IsE2E value fails the build with the reason', asyn
   await assert.rejects(core.buildOlsOverview({ fetchJson: ovMock({ cases: [e2e(1, '1'), e2e(2, '3')] }), now: NOW2 }), /IsE2E value "3"/)
 })
 
-test('e2e-only R7: MA ignores field 57 and returns no e2e block', async () => {
-  const cases = [{ ...kase(1, 1, 2, '1'), custom_fields: [{ id: 4, value: '1' }, { id: 57, value: '2' }] }, kase(2, 3, 0, null)]
+// ma-tab-same-layout M1, M2 (supersedes e2e-only R7): MA reads field 97 and field 57 over its four suites, like OLS and Pyrite
+test('ma-tab-same-layout M1/M2: MA six numbers from field 97 + field 57; the built-in automation value is not read; other suites out', async () => {
+  const cases = [
+    { id: 1, suite_id: 1, automation: 0, custom_fields: [{ id: 57, value: '2' }, { id: 97, value: '2' }] }, // No, automated by 97
+    { id: 2, suite_id: 2, automation: 2, custom_fields: [{ id: 57, value: '1' }, { id: 97, value: '3' }] }, // Yes, built-in says automated, 97 To be Automated
+    { id: 3, suite_id: 3, automation: 0, custom_fields: [] }, // unclassified
+    { id: 4, suite_id: 9, automation: 2, custom_fields: [{ id: 57, value: '1' }, { id: 97, value: '2' }] }, // suite Other: not counted
+  ]
   const o = await buildMaOverview({ fetchJson: ovMock({ cases }), now: NOW2 })
-  assert.equal(o.cases.total, 2)
-  assert.equal(o.e2e, undefined)
+  assert.equal(o.cases.total, 3)
+  assert.deepEqual(o.e2e.six, { all: { automated: 1, not: 2 }, yes: { automated: 0, not: 1 }, no: { automated: 1, not: 0 } })
+  assert.equal(o.e2e.unclassified, 1)
+  assert.equal(o.e2e.projectTotal, 3)
+  assert.equal(o.cases.waiting, 2) // case 2 waits: field 97 is not Automated
 })

@@ -145,7 +145,8 @@ function shares(totals, sum) {
 
 /** R31–R36: the four systems counted together, in the OLS card vocabulary. */
 export function buildMaOverview({ fetchJson, now = new Date() }) {
-  return buildOverview({ fetchJson, now, project: PROJECT, systems: SYSTEMS })
+  // ma-tab-same-layout M1, M2 (owner 5 Dec 2026): same field-97 automated + field-57 isE2E six numbers as OLS and Pyrite
+  return buildOverview({ fetchJson, now, project: PROJECT, systems: SYSTEMS, automatedIf: automationStatusAutomated, e2eOnly: true })
 }
 
 /** Spec live-qase-tabs: every case in Qase project OLS. */
@@ -333,7 +334,7 @@ export function pickLatestRun(entities) {
   const best = done || open
   return best ? { id: best.id, title: best.title } : null
 }
-const LATEST_RUN_PROJECTS = new Set(['OLS', 'Pyrite'])
+const LATEST_RUN_PROJECTS = new Set(['OLS', 'Pyrite', 'MA']) // ma-tab-same-layout M3: MA has the latest-run slot too
 // K2 (review L2): page the run search until its count, so the newest id is never cut by a page size.
 // K4 (review M3): a body that is not a Qase list answer throws; the caller shows no link and says it could not read.
 export async function findLatestRun({ fetchJson, project }) {

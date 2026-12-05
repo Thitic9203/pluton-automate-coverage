@@ -22,7 +22,11 @@ const OLS_KEY = 'pluton-ols-overview-six'
 const sixOf = e => ({ all: { automated: 0, not: e.projectTotal }, yes: { automated: 0, not: e.yes }, no: { automated: 0, not: e.no } })
 const e2e = (d, extra = {}) => { const e = { field: 57, yes: d.cases.total, no: 0, unclassified: 0, projectTotal: d.cases.total, ...extra }; return { ...d, e2e: { ...e, six: extra.six || sixOf(e) } } }
 
-function load({ stored, live, view = 'ma', key = 'mica-ma-overview', tickets = null }) {
+// ma-tab-same-layout M3: MA numbers carry the e2e six block like OLS and Pyrite; MA fixtures without one get it here
+const MA_KEY = 'mica-ma-overview-six'
+const withE2e = d => d && !d.e2e ? e2e(d) : d
+function load({ stored, live, view = 'ma', key = MA_KEY, tickets = null, raw = false }) {
+  if (view === 'ma' && !raw) { stored = withE2e(stored); const l = live; live = async (...a) => withE2e(await l(...a)) }
   const content = { innerHTML: '', dataset: {} }
   const els = {}
   const urls = []
@@ -54,7 +58,7 @@ test('R41: saved numbers paint before Qase answers, then live numbers replace th
   release(); await done
   assert.match(content.innerHTML, /data-count="7"/)
   assert.doesNotMatch(content.innerHTML, /updating from Qase/)
-  assert.equal(JSON.parse(store.get('mica-ma-overview')).cases.passed, 7)
+  assert.equal(JSON.parse(store.get(MA_KEY)).cases.passed, 7)
 })
 
 test('R41: a failed live load keeps the saved numbers and says so', async () => {
@@ -91,7 +95,7 @@ test('live R1/R8: OLS tab is computed live, saved under its own key, MA cache un
   assert.match(content.innerHTML, /data-count="4"/)
   assert.match(content.innerHTML, /Qase project OLS/)
   assert.equal(JSON.parse(store.get(OLS_KEY)).cases.passed, 4)
-  assert.equal(store.has('mica-ma-overview'), false)
+  assert.equal(store.has(MA_KEY), false)
 })
 
 // spec docs/sdd/e2e-only R13, R14, R16 (supersedes live-qase-tabs R16: the site-data file is no longer read)
@@ -257,11 +261,29 @@ test('e2e-only R8: numbers without the e2e block are never painted on OLS (cache
   assert.match(content.innerHTML, /unexpected shape/)
 })
 
-test('e2e-only R7: MA shows no criterion card and keeps "Total cases"', async () => {
-  const { api, content } = load({ stored: null, live: async () => sample(4, '2026-12-01T03:00:00.000Z') })
+// ma-tab-same-layout M3, M4 (supersedes e2e-only R7, owner 5 Dec 2026): MA has the OLS/Pyrite layout but no Jira ticket card
+test('ma-tab-same-layout M3/M4: MA shows the Automate overview, the isE2E card and the latest-run slot, no Jira filter', async () => {
+  const d = { ...allCases(sample(4, '2026-12-05T03:00:00.000Z'), 20), project: 'MA', e2e: SIX }
+  const { api, content, urls } = load({ stored: null, live: async () => d })
   await api.renderMa()
-  assert.doesNotMatch(content.innerHTML, /ประเภทเคส \(isE2E\)/)
-  assert.match(content.innerHTML, />Total cases</)
+  const h = content.innerHTML
+  assert.match(h, /<h3 id="ae-h">Automate · MA<\/h3>/)
+  assert.match(h, /ประเภทเคส \(isE2E\)/)
+  assert.match(h, /data-latest-slot/)
+  assert.match(h, />Total cases</)
+  assert.match(h, /every case of suites MICA1 · EvMS · ELMS · CBMS \(20\)/)
+  assert.doesNotMatch(h, /Jira filter|Done tickets with an automated case/)
+  assert.equal(urls.some(u => /tickets/.test(u)), false)
+})
+
+test('ma-tab-same-layout M3: MA numbers without the six block are never painted; the old key is not read', async () => {
+  const a = load({ stored: null, raw: true, live: async () => sample(9, '2026-12-05T03:00:00.000Z') })
+  await a.api.renderMa()
+  assert.doesNotMatch(a.content.innerHTML, /data-count="9"/)
+  assert.match(a.content.innerHTML, /unexpected shape/)
+  const old = load({ key: 'mica-ma-overview', raw: true, stored: e2e(sample(9, '2026-12-05T03:00:00.000Z')), live: async () => { throw new Error('offline') } })
+  await old.api.renderMa()
+  assert.doesNotMatch(old.content.innerHTML, /data-count="9"/)
 })
 
 // ---- script-prep-flow R17 (pluton-ai-agent, owner 3 Dec 2026): six numbers per project, above the Yes-only status block ----
