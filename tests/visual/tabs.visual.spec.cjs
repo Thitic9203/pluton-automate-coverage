@@ -67,6 +67,12 @@ async function open(pageObj, view, opts = {}) {
     body: JSON.stringify({ measuredAt: '2026-11-28T15:00:00.000Z', caseIds: [200, 201, 202, 203, 204] }) }))
   await pageObj.route('**/api/pyrite-tickets', r => r.fulfill({ contentType: 'application/json',
     body: JSON.stringify({ measuredAt: '2026-10-28T15:40:00.000Z', done: 3, withAutomatedCase: 2, percent: 66.7, unclassified: 0, doneInScope: 33, filters: { automated: 24026, all: 24025 } }) }))
+  // every-case-automate R20a (c) T23: manual-case list fixture (OLS 2 cases incl. one long unbroken title, PYR 1 case)
+  await pageObj.route('**/api/manual-cases', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({
+    generatedAt: '2026-12-06T09:18:40.173Z', source: 'skip-line-audit ols@4b8311d5 pyrite@47c2e775', cases: [
+      { project: 'OLS', caseId: 101, title: 'Scan QR code with the mobile camera', reason: 'native camera, no browser API' },
+      { project: 'OLS', caseId: 102, title: 'Upload_certificate_pdf_through_the_native_file_dialog_of_the_operating_system', reason: 'native file dialog' },
+      { project: 'PYR', caseId: 201, title: 'Pay by QR', reason: 'bank app needed' }] }) }))
   await pageObj.route('**/api/qase/**', r => {
     const u = new URL(r.request().url())
     const [, , , kind, project] = u.pathname.split('/')
@@ -167,6 +173,22 @@ for (const theme of ['light', 'dark']) {
             await expect(note).toHaveText('ยังไม่มี Latest run')
           }
         }
+        // every-case-automate R20a (c) T23: collapsed <details>, count, tap target, and when opened no horizontal overflow
+        if (view !== 'ma') {
+          const mc = p.locator('.mc-card')
+          await expect(mc).toHaveCount(1)
+          await expect(mc.locator('.mc-count')).toHaveText(view === 'ols' ? '2' : '1')
+          expect(await mc.evaluate(el => el.open)).toBe(false)
+          expect(await mc.locator('summary').evaluate(el => getComputedStyle(el).minHeight)).toBe('44px')
+          await expect(mc.locator('.mc-meta')).toBeHidden()
+          await mc.locator('summary').click()
+          await expect(mc.locator('tbody tr')).toHaveCount(view === 'ols' ? 2 : 1)
+          await expect(mc.locator('.mc-meta')).toContainText('skip-line-audit ols@4b8311d5')
+          expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+          expect(await mc.locator('.mc-scroll').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+          await mc.locator('summary').click()
+          expect(await mc.evaluate(el => el.open)).toBe(false)
+        } else await expect(p.locator('.mc-card')).toHaveCount(0)
         // spec docs/sdd/ui-scale-70 R1: whole page at 70%; R3: #app still fills the window height
         expect(await p.evaluate(() => getComputedStyle(document.body).zoom)).toBe('0.7')
         const appH = await p.evaluate(() => document.getElementById('app').getBoundingClientRect().height)
