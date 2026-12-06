@@ -391,6 +391,16 @@ body::-webkit-scrollbar { display: none; }
 .ae-run { margin:12px 0 0; font-size:13px; color:var(--text); overflow-wrap:anywhere; }
 .ae-run b { font-weight:600; margin-right:6px; }
 .ae-note { margin:8px 0 0; font-size:12px; color:var(--muted); overflow-wrap:anywhere; }
+/* ── Manual-case list (pluton-ai-agent docs/sdd/every-case-automate R20a (c), T23): collapsed <details>, tokens only ── */
+.mc-card { margin-bottom:14px; min-width:0; }
+.mc-sum { display:flex; align-items:center; gap:10px; min-height:44px; cursor:pointer; font-size:15px; font-weight:600; color:var(--text); }
+.mc-count { font-family:'JetBrains Mono',monospace; font-variant-numeric:tabular-nums; color:var(--muted); }
+.mc-scroll { overflow-x:auto; max-width:100%; margin-top:8px; }
+.mc-table { width:100%; border-collapse:collapse; font-size:13px; }
+.mc-table th, .mc-table td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--border); vertical-align:top; overflow-wrap:anywhere; }
+.mc-table th { font-size:12px; color:var(--muted); font-weight:600; }
+.mc-id { font-family:'JetBrains Mono',monospace; white-space:nowrap; }
+.mc-empty, .mc-meta { margin:8px 0 0; font-size:12px; color:var(--muted); overflow-wrap:anywhere; }
 .e2e-figs { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:10px 14px; margin-bottom:12px; }
 .e2e-fig { min-width:0; }
 .e2e-fig dt { font-size:12px; color:var(--muted); overflow-wrap:anywhere; }
@@ -1217,12 +1227,12 @@ const LIVE_TABS = {
     source: '<strong>Qase project MA</strong>, every suite counted together', // ma-every-suite E4
   },
   ols: {
-    view: 'ols', cacheKey: 'pluton-ols-overview-six', build: 'buildOlsOverview', project: 'OLS', e2e: true, latest: true, // script-prep-flow R17: new key (e2e-only R8 pattern), a Yes-only payload never painted as six numbers
+    view: 'ols', cacheKey: 'pluton-ols-overview-six', build: 'buildOlsOverview', project: 'OLS', manual: 'OLS', e2e: true, latest: true, // script-prep-flow R17: new key (e2e-only R8 pattern), a Yes-only payload never painted as six numbers
     title: 'OLS · Automation progress', scope: 'All cases of project OLS on Qase.io',
     source: '<strong>Qase project OLS</strong>, every case in the project',
   },
   pyrite: { // spec docs/sdd/pyrite-tab-pluton R2, R3
-    view: 'pyrite', cacheKey: 'pluton-pyrite-overview-six', build: 'buildPyriteOverview', project: 'Pyrite', e2e: true, latest: true, // script-prep-flow R17: field 97, no test-title read
+    view: 'pyrite', cacheKey: 'pluton-pyrite-overview-six', build: 'buildPyriteOverview', project: 'Pyrite', manual: 'PYR', e2e: true, latest: true, // script-prep-flow R17: field 97, no test-title read
     title: 'Pyrite · Automation progress', scope: 'All cases of project Pyrite on Qase.io',
     source: '<strong>Qase project Pyrite</strong>, every case in the project',
   },
@@ -1400,6 +1410,7 @@ function paintLive(tab, d, refresh, animate) {
       </div>
     </div>
     ${tab.e2e ? e2eCard(d.e2e) : ''}
+    ${tab.manual ? '<div id="manual-cases-slot" data-manual-slot></div>' : ''}
     <div class="${extra ? 'ols-row' : ''}">
       <div class="chart-card">
         <h3>Case progress</h3>
@@ -1424,7 +1435,26 @@ ${tab.latest ? `        <dt>Latest run</dt><dd id="latest-run-note" data-latest-
 ` : ''}        <dt>Qase</dt><dd><a class="ols-report-link" href="https://app.qase.io/project/${tab.project}" target="_blank" rel="noopener noreferrer">Open project ${tab.project} in Qase ↗</a></dd>
       </dl>
     </div>`
+  if (tab.manual) fillManualCases(tab).catch(() => {}) // never an unhandled rejection: the slot just stays empty
   if (animate) animateOls(content)
+}
+
+// every-case-automate R20a (c) T23: fills the slot after paint, never blocks the tab; a failed read shows "unavailable", never a number.
+async function fillManualCases(tab) {
+  const slot = document.getElementById('manual-cases-slot')
+  if (!slot) return
+  try {
+    const mc = await import('/manual-cases-core.mjs')
+    const res = await fetch('/api/manual-cases', { cache: 'no-store' })
+    const data = await Promise.resolve().then(() => res.json()).catch(() => null)
+    if (!res.ok) throw new Error((data && data.errorMessage) || 'HTTP ' + res.status)
+    if (!mc.manualCasesValid(data)) throw new Error('unexpected shape')
+    const cur = document.getElementById('manual-cases-slot')
+    if (cur === slot) slot.innerHTML = mc.manualCasesSection(data, tab.manual, s => formatBkkTime(new Date(s)))
+  } catch (e) {
+    const cur = document.getElementById('manual-cases-slot')
+    if (cur === slot) slot.innerHTML = (await import('/manual-cases-core.mjs')).manualCasesUnavailable(e.message)
+  }
 }
 
 // script-prep-flow R17 (pluton-ai-agent, owner 3 Dec 2026): per project, all cases / IsE2E Yes / IsE2E No, each automated
