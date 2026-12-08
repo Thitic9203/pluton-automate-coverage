@@ -60,3 +60,24 @@ test('function: no token = 500, bad method = 405, upstream error = 502, ok = fil
   t.mock.method(globalThis, 'fetch', async () => new Response('{"cases":1}'))
   assert.equal((await onRequest(ctx({ GITHUB_TOKEN: 't' }))).status, 502)
 })
+
+// 8 Dec 2026 (owner "หาทางจนถึงที่สุด ทำมาให้ได้เอง ไม่รอเรา"): the Pages token cannot read the private repo, so the function serves the
+// committed copy public/data/manual-cases.json (same shape, synced from pluton-ai-agent docs/automate/manual-cases.json) whenever the
+// live read is not configured or fails; the copy is checked with the same shape check, and a bad copy is still a 502 (never a number).
+const assets = (body, status = 200) => ({ fetch: async (req) => { assert.match(String(req.url || req), /\/data\/manual-cases\.json$/); return new Response(body, { status }) } })
+test('function: no token or a failed live read serves the committed copy from ASSETS; a bad copy is 502', async t => {
+  stubCaches(t)
+  const ok = await onRequest(ctx({ ASSETS: assets(JSON.stringify(fixture)) }))
+  assert.equal(ok.status, 200); assert.deepEqual(await ok.json(), fixture)
+  t.mock.method(globalThis, 'fetch', async () => new Response('nope', { status: 404 }))
+  const fb = await onRequest(ctx({ GITHUB_TOKEN: 't', ASSETS: assets(JSON.stringify(fixture)) }))
+  assert.equal(fb.status, 200); assert.deepEqual(await fb.json(), fixture)
+  assert.equal((await onRequest(ctx({ ASSETS: assets('{"cases":1}') }))).status, 502)
+  assert.equal((await onRequest(ctx({ ASSETS: assets('', 404) }))).status, 502)
+})
+
+test('the committed copy public/data/manual-cases.json passes the shape check', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { manualCasesValid } = await import('../public/manual-cases-core.mjs')
+  assert.equal(manualCasesValid(JSON.parse(readFileSync(new URL('../public/data/manual-cases.json', import.meta.url), 'utf8'))), true)
+})

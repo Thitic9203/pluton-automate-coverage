@@ -1,0 +1,14 @@
+{
+  "generatedAt": "2026-12-06T09:47:45.800Z",
+  "source": "skip-line-audit ols@47896eb2 pyrite@47c2e775",
+  "cases": [
+    {
+      "project": "PYR",
+      "caseId": "PYRITE-3156",
+      "title": "PYRITE-3156 — ตรวจสอบการเปิดลิงก์รายละเอียดบทบาทโดยผู้ใช้ที่ไม่มีสิทธิ์ ดูสิทธิ์ผู้ใช้งาน (PYR-905 AC_01)",
+      "reason": "SKIPPED: DEV does not restrict the role detail page yet (PYR-905 comment 97351, 97388); access check in PYR-966",
+      "file": "tests/admin-roles/PYR-905-role-detail-read-only.spec.ts",
+      "line": 231
+    }
+  ]
+}
