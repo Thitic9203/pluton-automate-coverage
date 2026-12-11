@@ -36,7 +36,7 @@ function load({ stored, live, view = 'ma', key = MA_KEY, tickets = null, raw = f
     document: { getElementById: id => id === 'content' ? content : (els[id] ||= { textContent: '' }) },
     localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) },
     escapeHtml: s => String(s), formatBkkTime: d => d.toISOString(),
-    animateOls: () => {}, maTypesCard: () => '', activeView: view,
+    animateOls: () => {}, renderOlsCases: () => {}, maTypesCard: () => '', activeView: view,
     MA_PAGE_TIMEOUT_MS: 10000, TICKETS_TIMEOUT_MS: 10000, AbortSignal: { timeout: abortTimeout || (() => undefined) },
     importCore: async () => ({ retryable: f => f, hedged: f => f, buildMaOverview: live, buildOlsOverview: live }),
     fetch: fetchImpl ? (u, o) => { urls.push(u); return fetchImpl(u, o) } : async u => { urls.push(u); return tickets ? { ok: true, json: async () => tickets } : { ok: false, status: 404 } },
