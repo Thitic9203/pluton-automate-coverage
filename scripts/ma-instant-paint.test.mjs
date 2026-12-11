@@ -25,7 +25,7 @@ const e2e = (d, extra = {}) => { const e = { field: 57, yes: d.cases.total, no: 
 // ma-tab-same-layout M3: MA numbers carry the e2e six block like OLS and Pyrite; MA fixtures without one get it here
 const MA_KEY = 'mica-ma-overview-six'
 const withE2e = d => d && !d.e2e ? e2e(d) : d
-function load({ stored, live, view = 'ma', key = MA_KEY, tickets = null, raw = false }) {
+function load({ stored, live, view = 'ma', key = MA_KEY, tickets = null, raw = false, fetchImpl = null, abortTimeout = null }) {
   if (view === 'ma' && !raw) { stored = withE2e(stored); const l = live; live = async (...a) => withE2e(await l(...a)) }
   const content = { innerHTML: '', dataset: {} }
   const els = {}
@@ -37,9 +37,9 @@ function load({ stored, live, view = 'ma', key = MA_KEY, tickets = null, raw = f
     localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) },
     escapeHtml: s => String(s), formatBkkTime: d => d.toISOString(),
     animateOls: () => {}, maTypesCard: () => '', activeView: view,
-    MA_PAGE_TIMEOUT_MS: 10000, AbortSignal: { timeout: () => undefined },
+    MA_PAGE_TIMEOUT_MS: 10000, TICKETS_TIMEOUT_MS: 10000, AbortSignal: { timeout: abortTimeout || (() => undefined) },
     importCore: async () => ({ retryable: f => f, hedged: f => f, buildMaOverview: live, buildOlsOverview: live }),
-    fetch: async u => { urls.push(u); return tickets ? { ok: true, json: async () => tickets } : { ok: false, status: 404 } },
+    fetch: fetchImpl ? (u, o) => { urls.push(u); return fetchImpl(u, o) } : async u => { urls.push(u); return tickets ? { ok: true, json: async () => tickets } : { ok: false, status: 404 } },
   }
   const src = block.replace("await import('/ma-progress-core.mjs')", 'await importCore()')
   const fn = new Function(...Object.keys(env), `${src}; return { renderMa, renderOls, snap: () => 0 }`)
@@ -348,4 +348,19 @@ test('script-prep-flow R17: numbers without the six block (or that do not add up
   const old = load({ view: 'ols', key: 'mica-ols-overview-e2e', stored: e2e({ ...sample(9, '2026-11-30T03:00:00.000Z'), project: 'OLS' }), live: async () => { throw new Error('offline') } })
   await old.api.renderOls()
   assert.doesNotMatch(old.content.innerHTML, /data-count="9"/, 'the e2e-only key is not read any more')
+})
+
+// pluton-ai-agent board-coverage-parity R6b.6 (owner gate 3 11 Dec 2026): a ticket-card fetch that never answers must not hold the
+// live numbers; the card fetch carries a timeout signal, so the paint finishes and "updating from Qase" goes away
+test('card-fetch-timeout R1: a never-answering ticket card still lets the live OLS numbers paint', async () => {
+  const live = async () => e2e(sample(7, '2026-12-11T15:00:00.000Z'))
+  const abortTimeout = ms => ({ timeoutMs: ms })
+  const fetchImpl = (u, o) => new Promise((_, rej) => { if (o && o.signal && o.signal.timeoutMs) setTimeout(() => rej(new Error('The operation was aborted due to timeout')), 5) })
+  const { api, content, els } = load({ stored: e2e(sample(5, '2026-12-11T09:00:00.000Z')), live, view: 'ols', key: OLS_KEY, fetchImpl, abortTimeout })
+  const done = api.renderOls()
+  const outcome = await Promise.race([done.then(() => 'painted'), new Promise(r => setTimeout(() => r('hung'), 500))])
+  assert.equal(outcome, 'painted')
+  assert.doesNotMatch(content.innerHTML, /updating from Qase/)
+  assert.match(content.innerHTML, /Ticket figure not available/)
+  assert.equal(els['live-sub'].textContent, 'Refreshes each time you open this tab')
 })
