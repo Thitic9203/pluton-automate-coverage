@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-06T09:47:45.800Z",
-  "source": "skip-line-audit ols@47896eb2 pyrite@47c2e775",
+  "generatedAt": "2026-12-11T17:08:35.109Z",
+  "source": "skip-line-audit ols@47896eb2 pyrite@47c2e775 + manual-extra 1",
   "cases": [
     {
       "project": "PYR",
@@ -9,6 +9,12 @@
       "reason": "SKIPPED: DEV does not restrict the role detail page yet (PYR-905 comment 97351, 97388); access check in PYR-966",
       "file": "tests/admin-roles/PYR-905-role-detail-read-only.spec.ts",
       "line": 231
+    },
+    {
+      "project": "OLS",
+      "caseId": "REC-003",
+      "title": "L1-REC-003 — (E2E) นักเรียน บุคคลทั่วไป login ครั้งแรก (ไม่มี grade) เห็นเนื้อหา fallback ตรงหมวดหมู่",
+      "reason": "ต้องใช้บัญชีผู้เรียนบุคคลทั่วไปบน DEV ที่ยังไม่ได้เลือกระดับชั้น (OLS-87 EC_01) ตอนนี้ยังไม่มีบัญชีแบบนี้ที่ใช้งานได้ ในชีท Account_Test ช่องบัญชีบุคคลทั่วไปยังไม่มีชื่อผู้ใช้ และบัญชี TEST_ACCOUNT_18 ยังเข้าสู่ระบบบน DEV ไม่ได้ จึงให้ QA ทดสอบเคสนี้แบบ manual ไปก่อน"
     }
   ]
 }
