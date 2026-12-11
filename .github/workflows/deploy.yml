@@ -1,0 +1,52 @@
+# Board auto-deploy on merge to main (pluton-ai-agent docs/sdd/e2e-only-cases E11, tasks T14; owner 1 Dec 2026
+# "ทำมาให้แดชบอร์ดซิงก์อัตโนัมติจาก Qase.io"). Production only (CLAUDE.md, owner 2026-10-28): one deploy to --branch main.
+# Free: public repo, GitHub-hosted runner. Secrets CLOUDFLARE_API_TOKEN (Pages: Edit) and CLOUDFLARE_ACCOUNT_ID are set by
+# the owner, never by the AI. Deploy runs only after the unit tests pass (global rule 18).
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: 22
+      - run: node --test scripts/*.test.mjs
+
+  deploy:
+    needs: [unit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: 22
+      - name: Secrets present
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: test -n "$CLOUDFLARE_API_TOKEN" && test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID not set"; exit 1; }
+      - name: Deploy to production (pluton-automate-coverage, --branch main)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@3.99.0 pages deploy public/ --project-name pluton-automate-coverage --branch main --commit-hash "$GITHUB_SHA"
+      - name: Live check
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' https://pluton-automate-coverage.pages.dev/)
+          echo "live HTTP $code"; test "$code" = 200

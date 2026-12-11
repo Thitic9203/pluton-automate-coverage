@@ -3,12 +3,21 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Mica · Automate Coverage</title>
+  <title>Pluton · Automate Coverage</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iOCIgZmlsbD0iIzBGNzY2RSIvPjxjaXJjbGUgY3g9IjE2IiBjeT0iMTYiIHI9IjguNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJyZ2JhKDI1NSwyNTUsMjU1LDAuMjUpIiBzdHJva2Utd2lkdGg9IjIiLz48cGF0aCBkPSJNMTYgNy41IEE4LjUgOC41IDAgMSAxIDguMSAyMSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwYXRoIGQ9Ik0xMi41IDE2IEwxNSAxOC41IEwyMC41IDEzIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgZmlsbD0ibm9uZSIvPjwvc3ZnPgo=">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <style>
+  <script>
+// global rule 16.2: theme before first paint; the user's choice wins over the system setting
+(function () {
+  var t = null
+  try { t = localStorage.getItem('mica-theme') } catch (e) {}
+  if (t !== 'dark' && t !== 'light') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  document.documentElement.setAttribute('data-theme', t)
+})()
+</script>
+<style>
 /* ── Tokens ── */
 :root {
   --chrome:        #E2E2E0;
@@ -27,7 +36,53 @@
   --muted:         #5E5E5E;
   --border:        #E0E0DE;
   --radius:        8px;
+  --surface:       #FFFFFF;
+  --surface-hover: #F7F7F5;
+  --tab-text:      #595959;
+  --tab-x:         #6E6E6E;
+  --seg-wait:      #B9B9B6;
+  --danger:        #991B1B;
+  --live-dot:      #62A88A;
+  --ui-scale:      0.7; /* spec docs/sdd/ui-scale-70 R1, R2 */
+  color-scheme: light;
 }
+/* dark theme (global rule 16.2) — every colour is a token; set before first paint by the head script */
+:root[data-theme="dark"] {
+  --chrome:        #1F201F;
+  --chrome-border: #3A3C3A;
+  --page:          #161716;
+  --card:          #202120;
+  --card-border:   #303230;
+  --teal:          #7CC4A2;
+  --green:         #7CC4A2;
+  --green-v:       #4F9C7B;
+  --amber:         #E3B566;
+  --amber-v:       #C4913A;
+  --blue:          #8DB5D3;
+  --blue-v:        #6899B8;
+  --text:          #ECECEA;
+  --muted:         #ABACA8;
+  --border:        #303230;
+  --surface:       #252625;
+  --surface-hover: #2C2D2C;
+  --tab-text:      #BDBEBA;
+  --tab-x:         #9A9B97;
+  --seg-wait:      #5F605D;
+  --danger:        #F2A7A7;
+  --live-dot:      #4F9C7B;
+  color-scheme: dark;
+}
+/* owner screenshot 2026-10-28: square icon button left of the date pill — sun in light, moon in dark */
+.theme-btn {
+  width: 44px; height: 44px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
+  color: var(--text); cursor: pointer; background: transparent;
+  border: 1px solid var(--chrome-border); border-radius: 10px;
+  transition: background .1s;
+}
+.theme-btn:hover { background: var(--surface-hover); }
+.theme-btn .icon-moon { display: none; }
+:root[data-theme="dark"] .theme-btn .icon-sun { display: none; }
+:root[data-theme="dark"] .theme-btn .icon-moon { display: block; }
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html { height: 100%; scrollbar-width: none; }
 html::-webkit-scrollbar { display: none; }
@@ -38,6 +93,7 @@ body {
   -webkit-font-smoothing: antialiased;
   min-height: 100%;
   scrollbar-width: none;
+  zoom: var(--ui-scale); /* ui-scale-70 R1: on body, not html, so the document size stays in real px */
 }
 body::-webkit-scrollbar { display: none; }
 
@@ -48,7 +104,7 @@ body::-webkit-scrollbar { display: none; }
   background: var(--page);
 }
 .auth-box {
-  background: #FFFFFF;
+  background: var(--surface);
   border: 1px solid var(--card-border);
   border-radius: 12px;
   padding: 48px 44px;
@@ -74,14 +130,14 @@ body::-webkit-scrollbar { display: none; }
   display: flex; align-items: center; justify-content: center; gap: 10px;
   width: 100%; padding: 11px;
   border: 1px solid var(--card-border); border-radius: 8px;
-  background: #FFFFFF; font-size: 14px; font-weight: 500; color: var(--text);
+  background: var(--surface); font-size: 14px; font-weight: 500; color: var(--text);
   cursor: pointer; transition: background .12s, border-color .12s;
   font-family: inherit;
 }
-.btn-google:hover { background: #F7F7F5; border-color: #C4C4C0; }
+.btn-google:hover { background: var(--surface-hover); border-color: var(--chrome-border); }
 .btn-google svg { width: 18px; height: 18px; flex-shrink: 0; }
 .auth-error {
-  font-size: 12px; color: #991B1B; margin-top: 12px; display: none;
+  font-size: 12px; color: var(--danger); margin-top: 12px; display: none;
   background: rgba(153,27,27,0.05); border: 1px solid rgba(153,27,27,0.15);
   border-radius: 6px; padding: 8px 12px;
 }
@@ -134,7 +190,7 @@ body::-webkit-scrollbar { display: none; }
   border-radius: 8px 8px 0 0;
   cursor: pointer;
   font-size: 13px; font-weight: 500;
-  color: #666;
+  color: var(--tab-text); /* ≥4.5:1 on the chrome background (axe color-contrast) */
   background: transparent;
   border: 1px solid transparent;
   border-bottom: none;
@@ -161,7 +217,7 @@ body::-webkit-scrollbar { display: none; }
 .tab-x {
   width: 16px; height: 16px; border-radius: 3px;
   display: flex; align-items: center; justify-content: center;
-  font-size: 12px; color: #999; line-height: 1;
+  font-size: 12px; color: var(--tab-x); line-height: 1;
   opacity: 0; transition: opacity .1s, background .1s;
   flex-shrink: 0; font-style: normal;
 }
@@ -180,13 +236,17 @@ body::-webkit-scrollbar { display: none; }
   display: flex; align-items: center; gap: 5px;
   font-size: 11px; color: var(--muted); white-space: nowrap;
 }
+.live-text { display: flex; flex-direction: column; line-height: 1.3; }
+.live-sub { font-size: 10px; opacity: .8; }
+.live-sub:empty { display: none; }
 .live-dot {
   width: 6px; height: 6px; border-radius: 50%;
-  background: #62A88A; animation: pulse 2s infinite;
+  background: var(--live-dot); animation: pulse 2s infinite;
 }
 @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
 @keyframes pillFlash { 0%,100%{background:transparent} 30%{background:rgba(62,122,94,0.06)} }
 .signout-btn {
+  display: inline-flex; align-items: center; gap: 6px;
   font-size: 11px; color: var(--muted); cursor: pointer;
   border: none; background: none; padding: 3px 8px;
   border-radius: 5px; font-family: inherit;
@@ -197,7 +257,7 @@ body::-webkit-scrollbar { display: none; }
 /* ══════════════════════════════════════════
    PAGE CONTENT
 ══════════════════════════════════════════ */
-#app { display: flex; flex-direction: column; min-height: 100vh; }
+#app { display: flex; flex-direction: column; min-height: calc(100vh / var(--ui-scale)); /* ui-scale-70 R3 */ }
 .page-content {
   flex: 1 1 auto;
   display: flex; flex-direction: column;
@@ -274,15 +334,18 @@ body::-webkit-scrollbar { display: none; }
 /* ── MA tab (spec docs/sdd/ma-tabs) ── */
 .ma-sys { margin-bottom:18px; }
 .ma-sys h3 { font-size:13px; font-weight:600; letter-spacing:-.01em; margin-bottom:8px; }
-.ols-cards.ma-cards { grid-template-columns:repeat(3, minmax(0,1fr)); margin-bottom:0; }
+.ols-cards.ma-cards { grid-template-columns:repeat(4, minmax(0,1fr)); margin-bottom:0; }
 .ma-cards .ma-none { grid-column:1 / -1; }
 .ma-empty { font-family:inherit; font-size:15px; font-weight:500; color:var(--muted); line-height:1.2; }
-@media (max-width:1024px){ .ols-cards.ma-cards { grid-template-columns:repeat(3, minmax(0,1fr)); } }
+@media (max-width:1024px){ .ols-cards.ma-cards { grid-template-columns:repeat(2, minmax(0,1fr)); } }
 @media (max-width:640px){ .ols-cards.ma-cards { grid-template-columns:minmax(0,1fr); } }
 /* ── OLS tab (spec docs/sdd/ols-tab) ── */
 .ols-head { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 14px; margin-bottom:14px; }
 .ols-head h2 { font-size:15px; font-weight:600; letter-spacing:-.01em; }
 .ols-scope { font-size:12px; color:var(--muted); }
+/* spec docs/sdd/qase-latest-run-link K5: the slot is reserved in every state (own row, 44 px), so the link never shifts layout */
+.latest-run-slot { display:flex; align-items:center; flex:1 0 100%; min-height:44px; min-width:0; }
+.latest-run-link { display:inline-flex; align-items:center; min-height:44px; max-width:100%; font-size:14px; overflow-wrap:anywhere; color:var(--teal); } /* --green on --page is 4.4:1 in light; --teal is 5.5:1 */
 .ols-cards { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:10px; margin-bottom:14px; }
 .ols-cards .card { min-width:0; justify-content:flex-start; }
 .ols-cards .card-value > span { display:block; }
@@ -293,24 +356,72 @@ body::-webkit-scrollbar { display: none; }
 .ols-row { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); gap:10px; margin-bottom:14px; }
 .ols-bar { display:flex; height:14px; border-radius:99px; overflow:hidden; background:var(--border); }
 .ols-bar span { display:block; height:100%; }
-.ols-seg-pass { background:var(--green-v); } .ols-seg-fail { background:var(--amber-v); } .ols-seg-wait { background:#B9B9B6; }
+.ols-seg-pass { background:var(--green-v); } .ols-seg-fail { background:var(--amber-v); } .ols-seg-wait { background:var(--seg-wait); }
 .ols-legend { display:grid; grid-template-columns:repeat(3, auto); justify-content:start; gap:6px 18px; margin-top:12px; font-size:12px; color:var(--muted); }
 .ols-legend i { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; vertical-align:middle; }
 .ols-big { font-family:'JetBrains Mono',monospace; font-size:1.7rem; font-weight:500; color:var(--green); line-height:1; }
-.ols-unit { font-weight:400; text-transform:none; letter-spacing:0; }
 .ols-note { font-size:12px; color:var(--muted); line-height:1.6; }
 .ols-note dt { font-weight:500; color:var(--text); }
 .ols-note dl { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:4px 14px; }
 .ols-types { margin-bottom:14px; }
-.ols-types-grid { display:grid; grid-template-columns:minmax(0,1fr) repeat(4, minmax(72px, max-content)); column-gap:24px; margin:4px 0 10px; }
+/* ── isE2E case-type card (spec docs/sdd/e2e-only R3, R5, R9; automate-all-wording W5) ── */
+.e2e-card { margin-bottom:14px; }
+/* six-numbers S7-S11: Automate overview (tokens only; hero + rows side by side from 900px, stacked below) */
+.ae-card { margin-bottom:14px; }
+.ae-body { display:grid; grid-template-columns:minmax(0,1fr); gap:20px 32px; }
+@media (min-width:900px){ .ae-body { grid-template-columns:minmax(0,5fr) minmax(0,6fr); align-items:start; } }
+.ae-hero { margin:0; display:flex; align-items:baseline; flex-wrap:wrap; gap:0 8px; line-height:1.1; color:var(--text); }
+.ae-hero-k { font-size:14px; font-weight:600; color:var(--muted); }
+.ae-hero b { font-size:44px; font-weight:600; line-height:1; letter-spacing:-.02em; font-variant-numeric:tabular-nums; color:var(--text); }
+.ae-hero b + span { font-size:18px; font-weight:500; color:var(--muted); }
+.ae-hero-sub { margin:6px 0 12px; font-size:13px; color:var(--muted); }
+.ae-hero-sub b { font-family:'JetBrains Mono',monospace; font-weight:600; color:var(--text); }
+.ae-bar { position:relative; height:10px; background:var(--border); border-radius:99px; overflow:hidden; margin:0; }
+.ae-bar b { position:absolute; left:0; top:0; bottom:0; min-width:6px; background:var(--green-v); border-radius:99px; display:block; }
+.ae-bar-hero { height:16px; }
+.ae-rows { display:grid; gap:18px; min-width:0; }
+.ae-row { min-width:0; }
+.ae-row-k { margin:0 0 6px; display:flex; flex-wrap:wrap; gap:0 8px; align-items:baseline; font-size:14px; color:var(--text); }
+.ae-row-k span { font-size:12px; color:var(--muted); }
+.ae-row-v { margin:6px 0 0; display:flex; flex-wrap:wrap; gap:2px 16px; font-size:13px; color:var(--muted); }
+.ae-row-v b { font-family:'JetBrains Mono',monospace; font-weight:600; color:var(--text); }
+.ae-legend { margin:16px 0 0; display:flex; flex-wrap:wrap; gap:4px 16px; font-size:12px; color:var(--muted); }
+.ae-legend i { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px; vertical-align:-1px; }
+.ae-c-ok { background:var(--green-v); } .ae-c-track { background:var(--border); box-shadow:inset 0 0 0 1px var(--seg-wait); }
+.ae-run { margin:12px 0 0; font-size:13px; color:var(--text); overflow-wrap:anywhere; }
+.ae-run b { font-weight:600; margin-right:6px; }
+.ae-note { margin:8px 0 0; font-size:12px; color:var(--muted); overflow-wrap:anywhere; }
+/* ── Manual-case list (pluton-ai-agent docs/sdd/every-case-automate R20a (c), T23): collapsed <details>, tokens only ── */
+.mc-card { margin-bottom:14px; min-width:0; }
+.mc-sum { display:flex; align-items:center; gap:10px; min-height:44px; cursor:pointer; font-size:15px; font-weight:600; color:var(--text); }
+.mc-count { font-family:'JetBrains Mono',monospace; font-variant-numeric:tabular-nums; color:var(--muted); }
+.mc-scroll { overflow-x:auto; max-width:100%; margin-top:8px; }
+.mc-table { width:100%; border-collapse:collapse; font-size:13px; }
+.mc-table th, .mc-table td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--border); vertical-align:top; overflow-wrap:anywhere; }
+.mc-table th { font-size:12px; color:var(--muted); font-weight:600; }
+.mc-id { font-family:'JetBrains Mono',monospace; white-space:nowrap; }
+.mc-empty, .mc-meta { margin:8px 0 0; font-size:12px; color:var(--muted); overflow-wrap:anywhere; }
+.e2e-figs { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:10px 14px; margin-bottom:12px; }
+.e2e-fig { min-width:0; }
+.e2e-fig dt { font-size:12px; color:var(--muted); overflow-wrap:anywhere; }
+.e2e-fig dd { font-family:'JetBrains Mono',monospace; font-size:18px; font-weight:500; color:var(--text); margin-top:4px; }
+.e2e-fig dd.e2e-yes { color:var(--green); } .e2e-fig dd.e2e-wait { color:var(--amber); }
+.e2e-note { font-size:12px; color:var(--amber); margin-bottom:10px; overflow-wrap:anywhere; }
+.e2e-rules { display:grid; gap:6px; padding-left:18px; font-size:13px; line-height:1.65; color:var(--text); }
+.e2e-rules li { overflow-wrap:anywhere; }
+.e2e-rules b { font-weight:600; }
+@media (max-width:640px){ .e2e-figs { grid-template-columns:repeat(2, minmax(0,1fr)); } }
+.ols-types-grid { display:grid; grid-template-columns:minmax(0,1fr) repeat(4, minmax(64px, max-content)); column-gap:24px; margin:4px 0 10px; }
+.ols-types-grid.ols-types-5 { grid-template-columns:minmax(0,1fr) repeat(5, minmax(56px, max-content)); }
 .ols-types-head, .ols-types-row { display:contents; }
 .ols-types-head span { font-size:10px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.08em; padding:6px 0; border-bottom:1px solid var(--border); }
-.ols-types-row span { font-size:13px; padding:8px 0; border-bottom:1px solid var(--border); overflow-wrap:anywhere; }
+.ols-types-row > span { font-size:13px; padding:8px 0; border-bottom:1px solid var(--border); overflow-wrap:anywhere; }
 .ols-types-head span:not(:first-child), .ols-types-row span:not(:first-child) { text-align:right; font-family:'JetBrains Mono',monospace; }
 .ols-types-head span:not(:first-child) { font-family:inherit; }
+.ols-types-total > span { font-weight:600; border-bottom:none; border-top:1px solid var(--text); }
 .ols-types-row .ols-t-pass { color:var(--green); } .ols-types-row .ols-t-fail { color:var(--amber); }
 @media (max-width:1024px){ .ols-cards { grid-template-columns:repeat(2, minmax(0,1fr)); } .ols-row { grid-template-columns:minmax(0,1fr); } }
-@media (max-width:430px){ .ols-cards { grid-template-columns:minmax(0,1fr); } .ols-legend { grid-template-columns:minmax(0,1fr); } .ols-note dl { grid-template-columns:minmax(0,1fr); } .ols-types-grid { grid-template-columns:minmax(0,1fr) repeat(4, max-content); column-gap:8px; } .ols-types-head span { font-size:9px; letter-spacing:.02em; } }
+@media (max-width:430px){ .ols-cards { grid-template-columns:minmax(0,1fr); } .ols-legend { grid-template-columns:minmax(0,1fr); } .ols-note dl { grid-template-columns:minmax(0,1fr); } .ols-types-grid { grid-template-columns:minmax(0,1fr) repeat(4, max-content); column-gap:10px; } .ols-types-grid.ols-types-5 { grid-template-columns:minmax(60px,1fr) repeat(5, minmax(min-content, max-content)); column-gap:6px; } .ols-types-grid.ols-types-5 span { font-size:11px; } .ols-types-grid.ols-types-5 .ols-types-head span { white-space:normal; letter-spacing:0; font-size:9px; line-height:1.25; align-self:end; } .ols-types-grid.ols-types-5 .ols-types-row span:not(:first-child) { overflow-wrap:normal; white-space:nowrap; } }
 
 /* ── OLS case table (spec docs/sdd/ols-tab R16–R18) ── */
 .oc { margin-top:14px; }
@@ -437,7 +548,7 @@ body::-webkit-scrollbar { display: none; }
 }
 .table-head h3 { font-size: 13px; font-weight: 600; color: var(--text); }
 .search-input {
-  background: #FFFFFF; border: 1px solid var(--border);
+  background: var(--surface); border: 1px solid var(--border);
   border-radius: 5px; padding: 5px 10px;
   color: var(--text); font-size: 12px; outline: none;
   width: 220px; transition: border-color .12s, box-shadow .12s;
@@ -453,11 +564,11 @@ body::-webkit-scrollbar { display: none; }
   padding: 5px 10px; border-radius: 5px;
   font-size: 12px; font-weight: 500; cursor: pointer;
   border: 1px solid var(--border);
-  background: #FFFFFF; color: var(--muted);
+  background: var(--surface); color: var(--muted);
   transition: all 0.1s; font-family: inherit;
 }
-.filter-tab:hover { background: #EEEEED; color: var(--text); }
-.filter-tab.active { background: #E8E8E6; color: var(--text); border-color: #C8C8C4; }
+.filter-tab:hover { background: var(--surface-hover); color: var(--text); }
+.filter-tab.active { background: var(--surface-hover); color: var(--text); border-color: var(--chrome-border); }
 .filter-tab[data-filter="Automated"].active     { background: rgba(62,122,94,0.11); color: var(--green); border-color: rgba(62,122,94,0.28); }
 .filter-tab[data-filter="To be Automated"].active { background: rgba(138,96,32,0.11); color: var(--amber); border-color: rgba(138,96,32,0.28); }
 
@@ -510,7 +621,7 @@ tr:hover td { background: rgba(0,0,0,0.013); }
 }
 .pagination-btns { display: flex; gap: 4px; align-items: center; }
 .pg-btn {
-  background: #FFFFFF; border: 1px solid var(--border);
+  background: var(--surface); border: 1px solid var(--border);
   color: var(--text); border-radius: 5px; padding: 4px 10px;
   cursor: pointer; font-size: 12px; font-family: inherit;
   transition: border-color .1s, color .1s;
@@ -522,7 +633,7 @@ tr:hover td { background: rgba(0,0,0,0.013); }
 .module-table-wrap { flex: 0 0 auto; overflow: hidden; }
 .module-pagination { flex: 0 0 auto; margin-top: auto; padding: 10px 0 0; }
 .page-size-select {
-  background: #FFFFFF; border: 1px solid var(--border);
+  background: var(--surface); border: 1px solid var(--border);
   color: var(--text); border-radius: 5px; padding: 3px 8px;
   font-size: 12px; font-family: inherit;
   display: none;
@@ -534,7 +645,7 @@ tr:hover td { background: rgba(0,0,0,0.013); }
 }
 .custom-select-trigger {
   display: flex; align-items: center; justify-content: space-between; gap: 6px;
-  background: #FFFFFF; border: 1px solid var(--border);
+  background: var(--surface); border: 1px solid var(--border);
   color: var(--text); border-radius: 5px; padding: 4px 10px;
   font-size: 12px; font-family: inherit; cursor: pointer;
   transition: border-color .12s, box-shadow .12s;
@@ -551,7 +662,7 @@ tr:hover td { background: rgba(0,0,0,0.013); }
 .custom-select.open .custom-select-arrow { transform: rotate(180deg); }
 .custom-select-options {
   position: absolute; bottom: calc(100% + 4px); left: 0; right: 0;
-  background: #FFFFFF; border: 1px solid var(--card-border);
+  background: var(--surface); border: 1px solid var(--card-border);
   border-radius: 6px; padding: 4px;
   box-shadow: 0 4px 16px rgba(0,0,0,0.10), 0 1px 3px rgba(0,0,0,0.06);
   z-index: 50; display: none;
@@ -571,8 +682,8 @@ tr:hover td { background: rgba(0,0,0,0.013); }
 .suite-row td:first-child { font-weight: 500; }
 .suite-prog-wrap { display:flex; align-items:center; gap:10px; }
 .suite-prog-bar { flex:1; height:6px; background:var(--border); border-radius:99px; overflow:hidden; min-width:80px; position:relative; }
-.suite-prog-fill { height:100%; border-radius:99px; background:#62A88A; transition:width 0.8s ease; }
-.suite-prog-fill::after { content:''; position:absolute; right:0; top:0; width:4px; height:100%; background:#6899B8; border-radius:99px; }
+.suite-prog-fill { height:100%; border-radius:99px; background:var(--green-v); transition:width 0.8s ease; }
+.suite-prog-fill::after { content:''; position:absolute; right:0; top:0; width:4px; height:100%; background:var(--blue-v); border-radius:99px; }
 
 /* ── Utility ── */
 .hidden { display: none !important; }
@@ -592,7 +703,7 @@ tr:hover td { background: rgba(0,0,0,0.013); }
   background: rgba(153,27,27,0.04);
   border: 1px solid rgba(153,27,27,0.14);
   border-radius: 6px; padding: 14px 18px;
-  color: #991B1B; font-size: 13px; margin-bottom: 20px;
+  color: var(--danger); font-size: 13px; margin-bottom: 20px;
 }
 
 /* ── Responsive ── */
@@ -608,7 +719,21 @@ tr:hover td { background: rgba(0,0,0,0.013); }
   .tab { min-width: 100px; padding: 6px 10px; }
   .tab-label { font-size: 12px; }
   .page-content { padding: 20px 16px 40px; }
+  .tab-label { max-width: 112px; }
 }
+/* phones + tablets: date + sign out on their own row, full tab names (two lines when needed), 44 px targets */
+@media (max-width: 1024px) {
+  .tab-bar { flex-wrap: wrap; }
+  .chrome-meta { order: -1; flex-basis: 100%; justify-content: flex-end; padding: 0 12px 6px; }
+  .tab-spacer { display: none; }
+  .chrome-brand { padding-bottom: 0; align-self: center; }
+  .tab { min-width: 0; flex-shrink: 1; min-height: 44px; white-space: normal; }
+  .tab-label { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.2; }
+  .signout-btn { min-height: 44px; padding: 0 12px; }
+}
+/* rule 19: every tap target ≥ 44 px at every width */
+.tab, .signout-btn { min-height: 44px; }
+.signout-btn { padding: 0 12px; white-space: nowrap; }
   </style>
 </head>
 <body>
@@ -616,8 +741,8 @@ tr:hover td { background: rgba(0,0,0,0.013); }
 <!-- ── Auth gate ── -->
 <div id="auth-gate">
   <div class="auth-box">
-    <div class="auth-logo"><span class="auth-logo-dot"></span>MICA · QA</div>
-    <h2>Mica Automation Coverage</h2>
+    <div class="auth-logo"><span class="auth-logo-dot"></span>PLUTON · QA</div>
+    <h2>Pluton Automation Coverage</h2>
     <p>สำหรับทีม Pluton เท่านั้น</p>
     <button class="btn-google" id="btnGoogle">
       <svg viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
@@ -642,14 +767,14 @@ tr:hover td { background: rgba(0,0,0,0.013); }
             <path d="M3 5l1.5 1.5L7.5 3" stroke="white" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
         </div>
-        <span class="chrome-brand-name">Mica</span>
+        <span class="chrome-brand-name">Pluton</span>
       </div>
 
       <!-- Tabs -->
       <!-- Overview, By Suite, All Test Cases: hidden (spec docs/sdd/ma-tabs R1); their render code stays below -->
       <div class="tab active" data-view="ma">
         <!-- four squares: four systems in Qase project MA -->
-        <svg class="tab-icon" width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true" style="color:#2E6B4F">
+        <svg class="tab-icon" width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true" style="color:var(--teal)">
           <rect x="1.5" y="1.5" width="4.5" height="4.5" rx="1" fill="currentColor"/>
           <rect x="8" y="1.5" width="4.5" height="4.5" rx="1" fill="currentColor" opacity="0.72"/>
           <rect x="1.5" y="8" width="4.5" height="4.5" rx="1" fill="currentColor" opacity="0.5"/>
@@ -660,11 +785,20 @@ tr:hover td { background: rgba(0,0,0,0.013); }
       </div>
       <div class="tab" data-view="ols">
         <!-- rising steps: OLS automation progress -->
-        <svg class="tab-icon" width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true" style="color:#2E6B4F">
+        <svg class="tab-icon" width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true" style="color:var(--teal)">
           <path d="M2 11.5h3V8.5h3V5.5h4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
           <circle cx="12" cy="5.5" r="1.3" fill="currentColor"/>
         </svg>
         <span class="tab-label">OLS</span>
+        <span class="tab-x">×</span>
+      </div>
+      <div class="tab" data-view="pyrite">
+        <!-- faceted crystal: Pyrite automation progress (spec docs/sdd/pyrite-tab-pluton R1) -->
+        <svg class="tab-icon" width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true" style="color:var(--teal)">
+          <path d="M7 1.5l4.5 3v5L7 12.5l-4.5-3v-5z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
+          <path d="M2.5 4.5L7 7.5l4.5-3M7 7.5v5" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round" opacity="0.6"/>
+        </svg>
+        <span class="tab-label">Pyrite</span>
         <span class="tab-x">×</span>
       </div>
 
@@ -672,11 +806,18 @@ tr:hover td { background: rgba(0,0,0,0.013); }
 
       <!-- Live status + sign out -->
       <div class="chrome-meta">
+        <button class="theme-btn" id="theme-btn" type="button" aria-pressed="false" aria-label="Dark mode">
+          <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/></svg>
+          <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+        </button>
         <div class="live-pill" id="live-pill">
           <span class="live-dot"></span>
-          <span id="last-updated">Loading…</span>
+          <span class="live-text"><span id="last-updated">Loading…</span><span id="live-sub" class="live-sub"></span></span>
         </div>
-        <button class="signout-btn" id="logout-btn">Sign out</button>
+        <button class="signout-btn" id="logout-btn">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 16l-4-4 4-4"/><path d="M6 12h10"/></svg>
+          <span>Sign out</span>
+        </button>
       </div>
 
     </div>
@@ -790,15 +931,14 @@ document.getElementById('btnGoogle').addEventListener('click', async () => {
 
 // ── Qase API ──────────────────────────────────────────────────────────────────
 
-const QASE_BASE = '/api/qase'
-const QASE_TOKEN = '50c6e3fb93f0d51bd387d50d91f2282b1cec3d9aab0c44f4b64c4cf02b02e71f'
+const QASE_BASE = '/api/qase' // the proxy adds the Qase token (docs/sdd/qase-proxy-token R6)
 const PROJECT = 'Mica'
 const PLAN_NAME = 'E2E Testing'
 const STATUS_VALUES = ['Automated', 'To be Automated', 'Manual']
 
 async function qaseFetch(path) {
   const res = await fetch(`${QASE_BASE}${path}`, {
-    headers: { 'Token': QASE_TOKEN, 'Accept': 'application/json' }
+    headers: { 'Accept': 'application/json' }
   })
   if (!res.ok) throw new Error(`Qase API error ${res.status}: ${path}`)
   return res.json()
@@ -941,11 +1081,29 @@ function showApp() {
   setupNav()
   if (activeView === 'ma') renderView() // MA tab reads its own JSON; it does not wait for the old Qase loader
   document.getElementById('logout-btn').addEventListener('click', () => signOut(auth))
+  const themeBtn = document.getElementById('theme-btn')
+  const syncTheme = () => themeBtn.setAttribute('aria-pressed', String(document.documentElement.getAttribute('data-theme') === 'dark'))
+  syncTheme()
+  themeBtn.addEventListener('click', () => {
+    const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'
+    document.documentElement.setAttribute('data-theme', next)
+    try { localStorage.setItem('mica-theme', next) } catch {}
+    syncTheme()
+  })
   document.addEventListener('click', () => {
     document.querySelectorAll('.custom-select.open').forEach(el => el.classList.remove('open'))
   })
+  if (usesOldData(activeView)) ensureOldLoader() // R39: MA and OLS never trigger the old Qase loader
+  setInterval(() => { if (oldLoaderStarted && usesOldData(activeView)) fetchAndRender() }, 60 * 60 * 1000)
+}
+
+// Spec ma-tabs R39: only the hidden Overview / By Suite / All Test Cases views read the old loader's data.
+let oldLoaderStarted = false
+function usesOldData(view) { return view !== 'ma' && view !== 'ols' && view !== 'pyrite' }
+function ensureOldLoader() {
+  if (oldLoaderStarted) return
+  oldLoaderStarted = true
   loadFromCacheThenRefresh()
-  setInterval(fetchAndRender, 60 * 60 * 1000)
 }
 
 const CACHE_KEY = 'mica-ac-data'
@@ -1001,6 +1159,7 @@ function setupNav() {
       activeView = el.dataset.view
       document.querySelectorAll('.tab[data-view]').forEach(t => t.classList.remove('active'))
       el.classList.add('active')
+      if (usesOldData(activeView)) ensureOldLoader()
       renderView()
     })
   })
@@ -1012,15 +1171,18 @@ function renderView(resetState = true) {
     tableSearch = ''; tablePage = 1; tablePageSize = 10
     suiteSort = { col: 'automated', dir: 'desc' }; modulePage = 1
   }
-  const ols = activeView === 'ols'
+  // ols-tab R13 · pyrite-tab-pluton R3: title and eyebrow follow the active tab
+  const heads = { ols: ['OLS Automation Coverage', 'OLS · QA'], pyrite: ['Pyrite Automation Coverage', 'PYRITE · QA'] }
+  const [title, eyebrow] = heads[activeView] || ['Mica Automation Coverage', 'MICA · QA']
   const pt = document.querySelector('.page-title'), pe = document.querySelector('.page-eyebrow')
-  if (pt) pt.textContent = ols ? 'OLS Automation Coverage' : 'Mica Automation Coverage'
-  if (pe) pe.textContent = ols ? 'OLS · QA' : 'MICA · QA'
+  if (pt) pt.textContent = title
+  if (pe) pe.textContent = eyebrow
   const c = document.getElementById('content')
   if (activeView === 'overview') { c.className = 'view-scroll'; renderOverview() }
   else if (activeView === 'suites') { c.className = 'view-scroll'; renderSuites() }
   else if (activeView === 'ols') { c.className = 'view-scroll'; renderOls() }
   else if (activeView === 'ma') { c.className = 'view-scroll'; renderMa() }
+  else if (activeView === 'pyrite') { c.className = 'view-scroll'; renderPyrite() }
   else { c.className = 'view-scroll'; renderTable() }
 }
 
@@ -1112,155 +1274,346 @@ function renderOverview() {
   renderSuiteSummary()
 }
 
-// ── MA tab (spec docs/sdd/ma-tabs) — every number comes from /ma-progress.json, written by
-// scripts/build-ma-progress.mjs. The browser never calls Qase for this tab.
-const MA_SYSTEMS = [['MICA1', 'MICA 1'], ['EVMS', 'EvMS'], ['ELMS', 'ELMS'], ['CBMS', 'CBMS']]
+// ── MA tab (spec docs/sdd/ma-tabs) — numbers are computed live from Qase MA through /api/qase each time
+// the tab renders (R23), by the same module the builder uses (public/ma-progress-core.mjs, R24).
+// R29: measured 28/Oct — proxy→Qase pages normally answer in ~2–3 s (p90 3.0 s) but some hang 29–39 s.
+const MA_PAGE_TIMEOUT_MS = 10000
+const TICKETS_TIMEOUT_MS = 10000 // card-fetch-timeout R1: same bound as one Qase page
 function maValid(d) {
-  if (!d || typeof d.measuredAt !== 'string' || !d.systems || typeof d.systems !== 'object') return false
-  return Object.values(d.systems).every(s => s && typeof s.totalAutomated === 'number' && (s.run === null ||
-    (s.run && ['cases', 'passed', 'notPassed', 'passedPercent', 'notPassedPercent'].every(k => typeof s.run[k] === 'number') && s.run.passed + s.run.notPassed === s.run.cases)))
+  const c = d && d.cases
+  if (!d || typeof d.measuredAt !== 'string' || !c) return false
+  if ([c.total, c.passed, c.notPassed, c.waiting].some(v => !Number.isInteger(v)) || c.passed + c.notPassed + c.waiting !== c.total) return false
+  const b = d.breakdown
+  if (!b || [b.failed, b.skipped, b.notRun].some(v => !Number.isInteger(v)) || typeof b.other !== 'object') return false
+  return b.failed + b.skipped + b.notRun + Object.values(b.other).reduce((x, y) => x + y, 0) === c.notPassed
 }
-async function renderMa() {
+// R41 / live-qase-tabs R8: show this browser's last computed numbers at once, then recompute live.
+// Both tabs share this renderer (spec docs/sdd/live-qase-tabs); each has its own cache key.
+const LIVE_TABS = {
+  ma: {
+    view: 'ma', cacheKey: 'mica-ma-overview-six', build: 'buildMaOverview', project: 'MA', e2e: true, latest: true, // ma-tab-same-layout M3: OLS/Pyrite layout, no Jira ticket card; new key so a payload without six numbers is never painted
+    counted: n => `every case of project MA (${n}); isE2E Yes or No, automated or not`,
+    title: 'MICA · Automation progress', scope: 'All cases of project MA on Qase.io',
+    source: '<strong>Qase project MA</strong>, every suite counted together', // ma-every-suite E4
+  },
+  ols: {
+    view: 'ols', cacheKey: 'pluton-ols-overview-six', build: 'buildOlsOverview', project: 'OLS', manual: 'OLS', e2e: true, latest: true, // script-prep-flow R17: new key (e2e-only R8 pattern), a Yes-only payload never painted as six numbers
+    title: 'OLS · Automation progress', scope: 'All cases of project OLS on Qase.io',
+    source: '<strong>Qase project OLS</strong>, every case in the project',
+  },
+  pyrite: { // spec docs/sdd/pyrite-tab-pluton R2, R3
+    view: 'pyrite', cacheKey: 'pluton-pyrite-overview-six', build: 'buildPyriteOverview', project: 'Pyrite', manual: 'PYR', e2e: true, latest: true, // script-prep-flow R17: field 97, no test-title read
+    title: 'Pyrite · Automation progress', scope: 'All cases of project Pyrite on Qase.io',
+    source: '<strong>Qase project Pyrite</strong>, every case in the project',
+  },
+}
+const liveSeq = { ma: 0, ols: 0, pyrite: 0 }
+let olsTicketsHtml = null
+let pyriteTicketsHtml = null
+// qase-latest-run-link K2: per-tab lookup state of this render { seq, status: 'loading'|'found'|'none'|'failed', run, error }
+const latestRun = { ma: null, ols: null, pyrite: null }
+// core: the module renderLive already imported (one import site in the live block)
+async function lookupLatestRun(tab, seq, core) {
+  let next
+  try {
+    const get = core.retryable(async path => {
+      const res = await fetch('/api/qase' + path, { cache: 'no-store', signal: AbortSignal.timeout(MA_PAGE_TIMEOUT_MS) })
+      if (!res.ok) throw Object.assign(new Error('Qase HTTP ' + res.status), { status: res.status, retryAfter: res.headers.get('Retry-After') })
+      return res.json()
+    })
+    const run = await core.findLatestRun({ fetchJson: get, project: tab.project }) // K2 paged search, K3 completed first
+    next = run ? { seq, status: 'found', run: { ...run, url: core.latestRunUrl(tab.project, run.id) } } : { seq, status: 'none' }
+  } catch (e) { next = { seq, status: 'failed', error: e.message } }
+  if (seq !== liveSeq[tab.view]) return // a newer render owns the state
+  latestRun[tab.view] = next
+  if (activeView === tab.view) fillLatestRun(tab) // in place: the slot is replaced, never appended (K5)
+}
+// automate-all-wording W4: the legacy run title is the same Latest run; show it under the new name.
+const runLabel = title => title === 'Latest E2E Automation Testing' ? 'Latest Automation Testing' : title
+function latestRunHead(tab) {
+  const s = latestRun[tab.view]
+  return s && s.status === 'found' ? `<a class="ols-report-link latest-run-link" href="${escapeHtml(s.run.url)}" target="_blank" rel="noopener noreferrer">Latest Automation Testing ↗</a>` : ''
+}
+function latestRunNote(tab) {
+  const s = latestRun[tab.view]
+  if (!s || s.status === 'loading') return 'checking Qase…'
+  if (s.status === 'found') return `run ${s.run.id} in Qase ${escapeHtml(tab.project)}`
+  if (s.status === 'none') return '<span lang="th">ยังไม่มี Latest run</span>' // K4
+  return `could not read from Qase (${escapeHtml(s.error || 'error')}) — no link shown` // K4: never a stale link
+}
+function fillLatestRun(tab) {
+  const slot = document.getElementById('latest-run-slot'), note = document.getElementById('latest-run-note')
+  if (slot) slot.innerHTML = latestRunHead(tab)
+  if (note) note.innerHTML = latestRunNote(tab)
+}
+// e2e-only R1, R3: an E2E tab's numbers carry e2e { yes, no, unclassified, projectTotal } that adds up;
+// script-prep-flow R17: and e2e.six { all, yes, no } × { automated, not } that matches those totals
+const pairOk = (p, total) => Boolean(p) && Number.isInteger(p.automated) && Number.isInteger(p.not) && p.automated >= 0 && p.not >= 0 && p.automated + p.not === total
+const sixValid = e => Boolean(e.six) && pairOk(e.six.all, e.projectTotal) && pairOk(e.six.yes, e.yes) && pairOk(e.six.no, e.no)
+const e2eValid = d => { const e = d && d.e2e; return Boolean(e) && [e.yes, e.no, e.unclassified, e.projectTotal].every(Number.isInteger) && e.yes + e.no + e.unclassified === e.projectTotal && e.projectTotal === d.cases.total && sixValid(e) }
+const liveValid = (tab, d) => maValid(d) && (!tab.e2e || e2eValid(d))
+function readLiveCache(tab) {
+  try { const d = JSON.parse(localStorage.getItem(tab.cacheKey) || 'null'); return liveValid(tab, d) ? d : null } catch { return null }
+}
+// live-qase-tabs R10: the top-right pill names the time of the numbers on screen.
+function setLivePill(measuredAt, sub) {
+  if (measuredAt) document.getElementById('last-updated').textContent = 'Updated Date: ' + formatBkkTime(new Date(measuredAt))
+  document.getElementById('live-sub').textContent = sub
+}
+function renderMa() { return renderLive(LIVE_TABS.ma) }
+// tab-load-5s R5: the ticket card loads beside the Qase numbers; the cached paint never waits for it
+function renderOls() {
+  const card = olsTicketsCard().then(h => { olsTicketsHtml = h }) // R16: re-read on every open of the tab
+  return renderLive(LIVE_TABS.ols, card)
+}
+function renderPyrite() {
+  const card = pyriteTicketsCard().then(h => { pyriteTicketsHtml = h }) // pyrite-tab-pluton R4: live on every open
+  return renderLive(LIVE_TABS.pyrite, card)
+}
+async function renderLive(tab, card = null) {
   const content = document.getElementById('content')
+  const seq = ++liveSeq[tab.view]
+  let latest = null
+  if (tab.latest) latestRun[tab.view] = { seq, status: 'loading' }
+  const cached = readLiveCache(tab)
+  if (cached) paintLive(tab, cached, 'updating', true)
+  else content.innerHTML = `<div class="loading"><div class="spinner"></div> Loading Qase ${tab.project}…</div>` // R27
+  setLivePill(cached && cached.measuredAt, 'Updating from Qase…')
   let d
   try {
-    const res = await fetch('/ma-progress.json', { cache: 'no-store' })
-    if (!res.ok) throw new Error('HTTP ' + res.status)
-    d = await res.json()
-    if (!maValid(d)) throw new Error('unexpected shape')
+    const core = await import('/ma-progress-core.mjs')
+    if (tab.latest) latest = lookupLatestRun(tab, seq, core) // K2: live on every open; K4a: fills in place, never awaited
+    const fetchJson = core.retryable(core.hedged(async path => { // R28 retry · R40 hedge after 4 s
+      // no-store: the hedge must not wait behind the browser's cache lock on the same URL
+      const res = await fetch('/api/qase' + path, { cache: 'no-store', signal: AbortSignal.timeout(MA_PAGE_TIMEOUT_MS) }) // R29
+      if (!res.ok) throw Object.assign(new Error('Qase HTTP ' + res.status), { status: res.status, retryAfter: res.headers.get('Retry-After') }) // R12
+      return res.json()
+    }))
+    d = await core[tab.build]({ fetchJson, ...(tab.args ? tab.args() : {}) }) // R26: measuredAt = now
+    if (!liveValid(tab, d)) throw new Error('unexpected shape')
   } catch (e) {
-    if (activeView !== 'ma') return
-    content.innerHTML = `<div class="error-msg">MA progress data is not available (${escapeHtml(e.message)}). Regenerate ma-progress.json and deploy again.</div>`
+    await card
+    if (tab.latest && !latest && seq === liveSeq[tab.view]) latestRun[tab.view] = { seq, status: 'failed', error: e.message } // core never loaded
+    if (activeView !== tab.view || seq !== liveSeq[tab.view]) return
+    setLivePill(cached && cached.measuredAt, 'Update failed — showing the last numbers')
+    if (cached) { paintLive(tab, cached, 'failed: ' + e.message, false); return }
+    content.innerHTML = `<div class="error-msg">Could not load ${tab.project} progress from Qase (${escapeHtml(e.message)}). Reload the page to try again.</div>`
     return
   }
-  if (activeView !== 'ma') return
-  const n = v => `<span data-count="${v}">${v}</span>`
-  const pad = '<span class="ols-pct" aria-hidden="true">&nbsp;</span>'
-  const noRun = label => `<div class="card"><div class="card-label">${label}</div><div class="card-value"><span class="ma-empty">No test run yet</span>${pad}</div></div>`
-  const section = ([key, name]) => {
-    const s = d.systems[key]
-    if (!s) return `<section class="ma-sys" data-system="${key}"><h3>${name}</h3><div class="ols-cards ma-cards">
-      <div class="card ma-none"><div class="card-value"><span class="ma-empty">No data in Qase yet</span></div></div></div></section>`
-    const r = s.run
-    return `<section class="ma-sys" data-system="${key}"><h3>${name}</h3><div class="ols-cards ma-cards">
-      <div class="card"><div class="card-label">Total automated</div><div class="card-value">${n(s.totalAutomated)}${pad}</div></div>
-      ${r ? `<div class="card"><div class="card-label">Automated · passed</div><div class="card-value teal">${n(r.passed)}<span class="ols-pct">${r.passedPercent}%</span></div></div>
-      <div class="card"><div class="card-label">Automated · not passed</div><div class="card-value amber">${n(r.notPassed)}<span class="ols-pct">${r.notPassedPercent}%</span></div></div>`
-        : noRun('Automated · passed') + noRun('Automated · not passed')}
-    </div></section>`
-  }
-  const runs = MA_SYSTEMS.filter(([k]) => d.systems[k] && d.systems[k].run).map(([k, name]) => {
-    const r = d.systems[k].run
-    const when = r.completedAt ? formatBkkTime(new Date(String(r.completedAt).replace(' ', 'T') + (/[zZ]|[+-]\d\d:?\d\d$/.test(r.completedAt) ? '' : 'Z'))) : '—'
-    return `<dt>Latest run · ${name}</dt><dd>${escapeHtml(r.title || '')} · completed ${escapeHtml(when)} · ${r.cases} cases</dd>`
-  }).join('')
-  content.innerHTML = `
-    <div class="ols-head"><h2>MICA · Automation progress</h2></div>
-    ${MA_SYSTEMS.map(section).join('')}
-    <div class="chart-card ols-note">
-      <dl>
-        <dt>Measured</dt><dd>${escapeHtml(formatBkkTime(new Date(d.measuredAt)))}</dd>
-        <dt>Source</dt><dd>Qase project MA · one top-level suite per system · <a class="ols-report-link" href="https://app.qase.io/project/MA" target="_blank" rel="noopener noreferrer">Open in Qase ↗</a></dd>
-        ${runs}
-      </dl>
-    </div>`
-  animateOls(content)
+  await card // arrives long before the Qase numbers; awaited so the live paint carries the fresh card
+  if (activeView !== tab.view || seq !== liveSeq[tab.view]) return
+  try { localStorage.setItem(tab.cacheKey, JSON.stringify(d)) } catch {}
+  setLivePill(d.measuredAt, 'Refreshes each time you open this tab')
+  paintLive(tab, d, null, !cached)
 }
-
-// ── OLS tab (spec docs/sdd/ols-tab) — every number comes from /ols-progress.json ──
-async function renderOls() {
-  const content = document.getElementById('content')
-  let d
+// automate-all-wording W6, W7 (was e2e-only R11–R17): both ticket cards are computed live by a Pages Function (Jira scope filter × Qase case tags, any isE2E);
+// supersedes live-qase-tabs R7/R16 (the ols-qa-e2e site-data file is no longer read).
+function ticketsShell(automatedFilter, allFilter) {
+  return body => `
+      <div class="chart-card">
+        <h3>Done tickets with an automated case</h3>
+        ${body}
+        <a class="ols-report-link ols-filter-link" href="https://skilllane.atlassian.net/issues/?filter=${automatedFilter}" target="_blank" rel="noopener noreferrer">Jira filter: tickets with an automated case ↗</a>
+        <a class="ols-report-link ols-filter-link" href="https://skilllane.atlassian.net/issues/?filter=${allFilter}" target="_blank" rel="noopener noreferrer">Jira filter: all Done tickets in scope ↗</a>
+      </div>`
+}
+const ticketsValid = t => t && [t.done, t.withAutomatedCase, t.percent, t.unclassified, t.doneInScope].every(Number.isFinite)
+  && t.withAutomatedCase <= t.done && t.done + t.unclassified <= t.doneInScope && typeof t.measuredAt === 'string'
+async function ticketsCard(url, automatedFilter, allFilter) {
+  const shell = ticketsShell(automatedFilter, allFilter)
   try {
-    const res = await fetch('/ols-progress.json', { cache: 'no-store' })
-    if (!res.ok) throw new Error('HTTP ' + res.status)
-    d = await res.json()
-    const c = d && d.cases
-    if (!c || [c.total, c.passed, c.notPassed, c.waiting].some(n => typeof n !== 'number') || c.passed + c.notPassed + c.waiting !== c.total) throw new Error('unexpected shape')
+    // card-fetch-timeout R1 (pluton-ai-agent board-coverage-parity R6b.6): a card that never answers must not hold the live paint
+    const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(TICKETS_TIMEOUT_MS) })
+    const t = await Promise.resolve().then(() => res.json()).catch(() => null)
+    if (!res.ok) throw new Error((t && t.errorMessage) || 'HTTP ' + res.status)
+    if (!ticketsValid(t)) throw new Error('unexpected shape') // R17: no number
+    return shell(`
+        <div class="ols-big">${t.percent}%</div>
+        <div class="card-sub">${t.withAutomatedCase} of ${t.done} tickets</div>
+        <div class="card-sub">updated automatically, measured ${escapeHtml(formatBkkTime(new Date(t.measuredAt)))}</div>
+        <div class="card-sub">Counts every Done ticket in the Jira scope (${t.doneInScope}); a ticket counts as automated when at least one linked case is automated, any case type (E2E or not). The automated-case filter holds exactly the tickets counted as automated.</div>`)
   } catch (e) {
-    if (activeView !== 'ols') return
-    content.innerHTML = `<div class="error-msg">OLS progress data is not available (${escapeHtml(e.message)}). Regenerate ols-progress.json and deploy again.</div>`
-    return
+    return shell(`<div class="card-sub">Ticket figure not available (${escapeHtml(e.message)}).</div>`)
   }
-  if (activeView !== 'ols') return
-  const c = d.cases, b = d.notPassedBreakdown || {}, t = d.tickets || {}
+}
+// pyrite-tab-pluton R4–R6 + automate-all-wording W7: filter 24026 kept equal to the numerator by the Function
+const pyriteTicketsCard = () => ticketsCard('/api/pyrite-tickets', 24026, 24025)
+// automate-all-wording W7: filter 23932 kept equal to the numerator by the Function; 23931 stays with the ols-qa-automate publisher
+const olsTicketsCard = () => ticketsCard('/api/ols-tickets', 23932, 23931)
+// refresh: 'updating' | 'failed: …' | null (live numbers). animate once per render: the cached paint, or the live one when there was no cache.
+function paintLive(tab, d, refresh, animate) {
+  const content = document.getElementById('content')
+  const c = d.cases, b = d.breakdown
   const n = v => `<span data-count="${v}">${v}</span>`
+  const fmt = iso => iso ? escapeHtml(formatBkkTime(new Date(String(iso).replace(' ', 'T') + (/[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? '' : 'Z')))) : '—'
+  const r = d.run
+  const extra = tab.view === 'ols' ? (olsTicketsHtml || '') : tab.view === 'pyrite' ? (pyriteTicketsHtml || '') : ''
+  // live-qase-tabs R11: widths follow counts; any non-zero status stays visible; tiny shares read <0.1%
+  const seg = (cls, v) => v > 0 ? `<span class="${cls}" style="flex:${v} 1 0;min-width:6px"></span>` : ''
+  const pl = (v, p) => v > 0 && p === 0 ? '&lt;0.1%' : `${p}%`
   content.innerHTML = `
     <div class="ols-head">
-      <h2>OLS · Automation progress</h2>
-      <span class="ols-scope">Unique caseId from all platforms (Desktop 1440×900 · Tablet 768×1024 · Tablet landscape 1024×768 · Mobile 375×812 · Mobile landscape 844×390)</span>
+      <h2>${tab.title}</h2>
+      <span class="ols-scope">${tab.scope}</span>${tab.latest ? `
+      <div class="latest-run-slot" id="latest-run-slot" data-latest-slot>${latestRunHead(tab)}</div>` : ''}
     </div>
+    ${tab.e2e ? overviewCard(d.e2e, tab, d.run, fmt) : ''}
     <div class="ols-cards">
       <div class="card">
-        <div class="card-label">Total cases <span class="ols-unit">per unique case</span></div>
+        <div class="card-label">Total cases</div>
         <div class="card-value">${n(c.total)}<span class="ols-pct" aria-hidden="true">&nbsp;</span></div>
         <div class="card-sub" aria-hidden="true">&nbsp;</div>
       </div>
       <div class="card">
         <div class="card-label">PASSED</div>
-        <div class="card-value teal">${n(c.passed)}<span class="ols-pct">${c.passedPercent}%</span></div>
-        <div class="card-sub">every run of the case passed</div>
+        <div class="card-value teal">${n(c.passed)}<span class="ols-pct">${pl(c.passed, c.passedPercent)}</span></div>
+        <div class="card-sub">latest run result passed</div>
       </div>
       <div class="card">
         <div class="card-label">NOT PASSED</div>
-        <div class="card-value amber">${n(c.notPassed)}<span class="ols-pct">${c.notPassedPercent}%</span></div>
-        <div class="ols-break"><span>FAILED <b>${b.failed ?? 0}</b></span><span>FLAKY <b>${b.flaky ?? 0}</b></span><span>SKIPPED <b>${b.skipped ?? 0}</b></span><span>NOT RUN <b>${b.notRun ?? 0}</b></span></div>
+        <div class="card-value amber">${n(c.notPassed)}<span class="ols-pct">${pl(c.notPassed, c.notPassedPercent)}</span></div>
+        <div class="ols-break">${[['failed', b.failed], ['skipped', b.skipped], ['not run (script ready)', b.notRun], ...Object.entries(b.other)].filter(([, v]) => v > 0).map(([k, v]) => `<span>${escapeHtml(k)} <b>${v}</b></span>`).join('')}</div>
       </div>
       <div class="card">
         <div class="card-label">TO BE AUTOMATED</div>
-        <div class="card-value muted">${n(c.waiting)}<span class="ols-pct">${c.waitingPercent}%</span></div>
-        <div class="card-sub">case on a Done ticket with no test yet</div>
+        <div class="card-value muted">${n(c.waiting)}<span class="ols-pct">${pl(c.waiting, c.waitingPercent)}</span></div>
+        <div class="card-sub">no automated test script yet</div>
       </div>
     </div>
-    <div class="ols-row">
+    ${tab.e2e ? e2eCard(d.e2e) : ''}
+    ${tab.manual ? '<div id="manual-cases-slot" data-manual-slot></div>' : ''}
+    <div class="${extra ? 'ols-row' : ''}">
       <div class="chart-card">
         <h3>Case progress</h3>
-        <div class="ols-bar" role="img" aria-label="PASSED ${c.passedPercent}%, NOT PASSED ${c.notPassedPercent}%, TO BE AUTOMATED ${c.waitingPercent}%">
-          <span class="ols-seg-pass" style="width:${c.passedPercent}%"></span><span class="ols-seg-fail" style="width:${c.notPassedPercent}%"></span><span class="ols-seg-wait" style="width:${c.waitingPercent}%"></span>
+        <div class="ols-bar" role="img" aria-label="Passed ${c.passedPercent}%, not passed ${c.notPassedPercent}%, to be automated ${c.waitingPercent}%">
+          ${seg('ols-seg-pass', c.passed)}${seg('ols-seg-fail', c.notPassed)}${seg('ols-seg-wait', c.waiting)}
         </div>
         <div class="ols-legend">
-          <span><i class="ols-seg-pass"></i>PASSED</span>
-          <span><i class="ols-seg-fail"></i>NOT PASSED</span>
-          <span><i class="ols-seg-wait"></i>TO BE AUTOMATED</span>
+          <span><i class="ols-seg-pass"></i>Passed (${pl(c.passed, c.passedPercent)})</span>
+          <span><i class="ols-seg-fail"></i>Not passed (${pl(c.notPassed, c.notPassedPercent)})</span>
+          <span><i class="ols-seg-wait"></i>To be automated (${pl(c.waiting, c.waitingPercent)})</span>
         </div>
       </div>
-      <div class="chart-card">
-        <h3>Done tickets with an automated case</h3>
-        <div class="ols-big">${t.percent}%</div>
-        <div class="card-sub">${t.withAutomatedCase} of ${t.done} tickets</div>
-        ${t.filters && /^https:\/\/[a-z0-9.-]+\/issues\/\?filter=\d+$/.test(t.filters.withAutomatedCase || '') ? `<a class="ols-report-link ols-filter-link" href="${escapeHtml(t.filters.withAutomatedCase)}" target="_blank" rel="noopener noreferrer">Jira filter: tickets with an automated case ↗</a>` : ''}
-        ${t.filters && /^https:\/\/[a-z0-9.-]+\/issues\/\?filter=\d+$/.test(t.filters.done || '') ? `<a class="ols-report-link ols-filter-link" href="${escapeHtml(t.filters.done)}" target="_blank" rel="noopener noreferrer">Jira filter: all Done tickets in scope ↗</a>` : ''}
-      </div>
+      ${extra}
     </div>
-    ${olsTypesCard(d.caseTypes, c, n)}
     <div class="chart-card ols-note">
       <dl>
-        <dt>Measured</dt><dd>${escapeHtml(formatBkkTime(new Date(d.measuredAt)))}</dd>
-        <dt>Pass results from</dt><dd>${escapeHtml(d.round && d.round.label || '')} · started ${d.round && d.round.startedAt ? escapeHtml(formatBkkTime(new Date(d.round.startedAt))) : '—'}${d.round && /^https:\/\/claude\.ai\//.test(d.round.reportUrl || '') ? ` · <a class="ols-report-link" href="${escapeHtml(d.round.reportUrl)}" target="_blank" rel="noopener noreferrer">Open HTML report ↗</a>` : ''}</dd>
-        ${d.round && d.round.reportStats && d.round.reportStats.unit === 'test × viewport' ? `<dt>Report run totals</dt><dd>${[['passed','PASSED'],['failed','FAILED'],['skipped','SKIPPED'],['flaky','FLAKY']].map(([k, l]) => `${l} <b>${Number(d.round.reportStats[k]) || 0}</b>`).join(' · ')} <span class="ols-scope">per test × viewport — counted from the same round results and checked equal to the HTML report; the cards count per unique case</span></dd>` : ''}
-        <dt>Case source</dt><dd><strong>Done tickets (Story / Task / Bug)</strong>, excluding Dev_Task and QA_Task</dd>
-        <dt>Qase</dt><dd><a class="ols-report-link" href="https://app.qase.io/project/OLS" target="_blank" rel="noopener noreferrer">Open project OLS in Qase ↗</a></dd>
+        <dt>Measured</dt><dd>${escapeHtml(formatBkkTime(new Date(d.measuredAt)))}${refresh === 'updating' ? ' <span class="ols-scope ma-refresh">· updating from Qase…</span>' : refresh ? ` <span class="ols-scope ma-refresh">· update ${escapeHtml(refresh)} — showing the last numbers</span>` : ''}</dd>
+        <dt>Pass results from</dt><dd>${r ? `latest: ${escapeHtml(runLabel(r.title || ''))} · started ${fmt(r.startedAt)} · completed ${fmt(r.completedAt)} · ${d.runsUsed} completed run${d.runsUsed === 1 ? '' : 's'} used, each case from its newest` : 'no completed run in Qase yet — every automated case reads NOT RUN'}</dd>
+        <dt>Case source</dt><dd>${tab.source}</dd>${tab.e2e ? `
+        <dt>Cases counted</dt><dd>${tab.counted ? tab.counted(d.e2e.projectTotal) : `every case of the project (${d.e2e.projectTotal}); isE2E Yes or No, automated or not`}</dd>` : ''}
+${tab.latest ? `        <dt>Latest run</dt><dd id="latest-run-note" data-latest-note>${latestRunNote(tab)}</dd>
+` : ''}        <dt>Qase</dt><dd><a class="ols-report-link" href="https://app.qase.io/project/${tab.project}" target="_blank" rel="noopener noreferrer">Open project ${tab.project} in Qase ↗</a></dd>
       </dl>
     </div>
-    <section class="oc" id="ols-cases" aria-label="OLS cases"></section>`
-  animateOls(content)
-  renderOlsCases(d)
+    ${tab.view === 'ols' ? '<section class="oc" id="ols-cases" aria-label="OLS cases"></section>' : ''}`
+  if (tab.manual) fillManualCases(tab).catch(() => {}) // never an unhandled rejection: the slot just stays empty
+  if (animate) animateOls(content)
+  if (tab.view === 'ols') renderOlsCases(d)
 }
 
-// Spec R11: one row per Qase Test Case Type + "No type", from `caseTypes` only; hidden when malformed.
-const OLS_TYPES = [['happyPath', 'Happy Path'], ['failureScenario', 'Failure Scenario'], ['edgeCase', 'Edge Case'], ['exceptionalCase', 'Exceptional Case']]
-function olsTypesCard(ct, c, n) {
-  const ok = ct && OLS_TYPES.every(([k]) => ct[k] && ['total', 'passed', 'notPassed', 'waiting'].every(f => Number.isInteger(ct[k][f])))
-    && OLS_TYPES.reduce((s, [k]) => s + ct[k].total, 0) === c.total
-  if (!ok) return ''
+// every-case-automate R20a (c) T23: fills the slot after paint, never blocks the tab; a failed read shows "unavailable", never a number.
+async function fillManualCases(tab) {
+  const slot = document.getElementById('manual-cases-slot')
+  if (!slot) return
+  try {
+    const mc = await import('/manual-cases-core.mjs')
+    const res = await fetch('/api/manual-cases', { cache: 'no-store' })
+    const data = await Promise.resolve().then(() => res.json()).catch(() => null)
+    if (!res.ok) throw new Error((data && data.errorMessage) || 'HTTP ' + res.status)
+    if (!mc.manualCasesValid(data)) throw new Error('unexpected shape')
+    const cur = document.getElementById('manual-cases-slot')
+    if (cur === slot) slot.innerHTML = mc.manualCasesSection(data, tab.manual, s => formatBkkTime(new Date(s)))
+  } catch (e) {
+    const cur = document.getElementById('manual-cases-slot')
+    if (cur === slot) slot.innerHTML = (await import('/manual-cases-core.mjs')).manualCasesUnavailable(e.message)
+  }
+}
+
+// script-prep-flow R17 (pluton-ai-agent, owner 3 Dec 2026): per project, all cases / IsE2E Yes / IsE2E No, each automated
+// (Qase field 97 holds Automated) vs not, as a bar growing from the left; unclassified shown only while > 0.
+// six-numbers S8: percents with one decimal (".0" dropped), largest-remainder so the parts add to 100; a non-zero part never
+// reads 0 ("<0.1"), a part short of the total never reads 100 (">99.9"); all zero reads "0" for every part.
+function pctParts(counts) {
+  const total = counts.reduce((s, c) => s + c, 0)
+  if (!total) return counts.map(() => '0')
+  const raw = counts.map(c => c / total * 1000), units = raw.map(Math.floor)
+  let left = 1000 - units.reduce((s, u) => s + u, 0)
+  raw.map((r, i) => [r - units[i], i]).sort((x, y) => y[0] - x[0]).forEach(([, i]) => { if (left > 0) { units[i]++; left-- } })
+  return units.map((u, i) => counts[i] > 0 && u === 0 ? '&lt;0.1' : counts[i] < total && u === 1000 ? '&gt;99.9' : String(u / 10))
+}
+// six-numbers S7-S11 + automate-all-wording W3: "Automate · <project>" overview (every case, any isE2E). Percent first, count in brackets (owner 3 Dec); filled part = automated.
+function overviewCard(e, tab, run, fmt) {
+  const s = e.six
+  const bar = (label, done, n, cls = 'ae-bar') => {
+    const pct = n ? Math.round(done * 100 / n) : 0
+    // a non-zero fill never shrinks below 6px so 1% still shows; no fill element at 0 (never a NaN width)
+    return `<div class="${cls}" role="img" aria-label="${label} Automated ${done} จาก ${n} เคส (${pct}%)">${done > 0 ? `<b style="width:${n ? done * 100 / n : 0}%"></b>` : ''}</div>`
+  }
+  const all = s.all.automated + s.all.not
+  const [hd, hn] = pctParts([s.all.automated, s.all.not])
+  const row = (name, tag, b) => {
+    const n = b.automated + b.not
+    const [pd, pn] = pctParts([b.automated, b.not])
+    return `<div class="ae-row"><p class="ae-row-k"><b>${name}</b><span>${tag}</span></p>${bar(`${name} (${tag})`, b.automated, n)}<p class="ae-row-v"><span>Automated <b>${pd}%</b> (${b.automated}/${n})</span><span>To be automated <b>${pn}%</b> (${b.not})</span></p></div>`
+  }
+  const runLine = run && run.title
+    ? `${escapeHtml(runLabel(run.title))} · เสร็จเมื่อ ${fmt(run.completedAt)}`
+    : '<span lang="th">ยังไม่มีรอบทดสอบ</span>'
+  return `
+    <section class="chart-card ae-card" aria-labelledby="ae-h" lang="th">
+      <h3 id="ae-h">Automate · ${escapeHtml(tab.project)}</h3>
+      <div class="ae-body">
+        <div class="ae-hero-wrap">
+          <p class="ae-hero"><span class="ae-hero-k">Automated</span> <b>${hd}%</b> <span>(${s.all.automated} เคส)</span></p>
+          <p class="ae-hero-sub">To be automated <b>${hn}%</b> <span>(${s.all.not} เคส)</span> · ทั้งหมด ${all} เคส</p>
+          ${bar('ทุกเคส', s.all.automated, all, 'ae-bar ae-bar-hero')}
+        </div>
+        <div class="ae-rows">${row('เคส E2E', 'ทดสอบทั้ง flow', s.yes)}${row('เคสย่อย', 'ไม่ใช่ E2E', s.no)}</div>
+      </div>
+      <p class="ae-legend"><span><i class="ae-c-ok"></i>Automated</span><span><i class="ae-c-track"></i>To be automated</span>${e.unclassified > 0 ? `<span>ยังไม่ได้จัดประเภท isE2E ${e.unclassified} เคส</span>` : ''}</p>
+      <p class="ae-run"><b>รอบทดสอบล่าสุด</b> ${runLine}</p>
+      <p class="ae-note">ที่มา Qase ${escapeHtml(tab.project)} · เคส E2E = isE2E Yes · เคสย่อย = isE2E No · Automated = Automation Status เป็น Automated</p>
+    </section>`
+}
+
+// Spec e2e-only R3, R5 + automate-all-wording W5: isE2E only labels the case type; every case is automated whatever its type.
+function e2eCard(e) {
+  const fig = (label, v, cls = '') => `<div class="e2e-fig"><dt>${label}</dt><dd class="${cls}">${v}</dd></div>`
+  return `
+    <section class="chart-card e2e-card" lang="th" aria-labelledby="e2e-h">
+      <h3 id="e2e-h">ประเภทเคส (isE2E)</h3>
+      <dl class="e2e-figs">
+        ${fig('เคส E2E (Yes)', e.yes, 'e2e-yes')}
+        ${e.unclassified > 0 ? fig('ยังไม่จัดประเภท', e.unclassified, 'e2e-wait') : ''}
+      </dl>
+      ${e.unclassified > 0 ? `<p class="e2e-note">ยังไม่จัดประเภท isE2E ${e.unclassified} จาก ${e.projectTotal} เคส — ยังนับใน automate ตามปกติ</p>` : ''}
+      <ul class="e2e-rules">
+        <li><b>Automate ทุกเคส</b> ไม่ว่า isE2E จะเป็น Yes หรือ No ทุกเคสต้องมีสคริปต์ automate และอยู่ในรอบทดสอบล่าสุด isE2E ใช้บอกประเภทของเคสเท่านั้น</li>
+        <li><b>นับเป็น E2E (Yes)</b> เมื่อเคสทดสอบกระบวนการทางธุรกิจหนึ่งเรื่องครบตั้งแต่ต้นจนจบ ผ่านระบบที่เชื่อมต่อกันจริง แบบที่ผู้ใช้ทำ ผ่านหน้าจอของผู้ใช้ (นิยาม end-to-end testing ของ ISTQB)</li>
+        <li><b>ไม่นับ (No)</b> เมื่อเคสตรวจแค่รายละเอียดหน้าจอจุดเดียว ข้อความ รูปแบบการแสดงผล การตรวจข้อมูลหรือข้อความแจ้งข้อผิดพลาดข้อเดียว toast หรือ popup การตรวจสิทธิ์ หรือการล็อกอินอย่างเดียว รวมถึงกระบวนการที่ทำผ่าน API อย่างเดียวโดยไม่ผ่านหน้าจอผู้ใช้</li>
+        <li><b>เคสซ้ำ</b> ที่ทำกระบวนการเดียวกันจนได้ผลลัพธ์เดียวกัน ถูกลบออกแล้ว เหลือเฉพาะเคสที่ครบที่สุด</li>
+        <li><b>ใครเป็นคนจัด</b> AI จัดประเภททีละเคส พร้อมเหตุผลหนึ่งบรรทัดในคำอธิบายเคส (บรรทัดท้าย “isE2E: Yes|No — เหตุผล”) ระบบตรวจทุกเคสทุก 30 นาที ถ้าค่าใน Qase ไม่ตรงเกณฑ์ ไม่ว่าใครแก้ AI จะปรับกลับให้ตรงเกณฑ์อัตโนมัติ</li>
+      </ul>
+    </section>`
+}
+
+// Spec ma-tabs R35: cases by Qase "Test Case Type" plus Empty; hidden with the reason when a value is unknown.
+const MA_TYPE_LABELS = { happyPath: 'Happy Path', failureScenario: 'Failure Scenario', edgeCase: 'Edge Case', exceptionalCase: 'Exceptional Case', empty: 'Empty' }
+function maTypesCard(d, n) {
+  if (!d.types) return `<div class="chart-card ols-types"><h3>Cases by type</h3><div class="card-sub">Not shown: ${escapeHtml(d.typesError || 'no type data')}</div></div>`
+  const c = d.cases
+  const sum = f => d.types.reduce((s, t) => s + t[f], 0)
+  if (sum('total') !== c.total || sum('passed') !== c.passed || sum('notPassed') !== c.notPassed || sum('waiting') !== c.waiting) return ''
   return `
     <div class="chart-card ols-types">
       <h3>Cases by type</h3>
-      <div class="ols-types-grid" role="table" aria-label="Cases by test case type">
-        <div class="ols-types-head" role="row"><span role="columnheader">Type</span><span role="columnheader">Cases</span><span role="columnheader">PASSED</span><span role="columnheader">NOT PASSED</span><span role="columnheader">TO BE AUTOMATED</span></div>
-        ${OLS_TYPES.map(([k, label]) => `<div class="ols-types-row" role="row"><span role="rowheader">${label}</span><span role="cell">${n(ct[k].total)}</span><span role="cell" class="ols-t-pass">${n(ct[k].passed)}</span><span role="cell" class="ols-t-fail">${n(ct[k].notPassed)}</span><span role="cell">${n(ct[k].waiting)}</span></div>`).join('')}
+      <div class="ols-types-grid ols-types-5" role="table" aria-label="Cases by test case type">
+        <div class="ols-types-head" role="row"><span role="columnheader">Type</span><span role="columnheader">Cases</span><span role="columnheader">%</span><span role="columnheader">Passed</span><span role="columnheader">Not passed</span><span role="columnheader">To be automated</span></div>
+        ${d.types.filter(t => t.total > 0 /* R18: no row for a type with 0 cases */).map(t => `<div class="ols-types-row" role="row"><span role="rowheader">${MA_TYPE_LABELS[t.key]}</span><span role="cell">${n(t.total)}</span><span role="cell">${t.sharePercent.toFixed(1)}%</span><span role="cell" class="ols-t-pass">${n(t.passed)}</span><span role="cell" class="ols-t-fail">${n(t.notPassed)}</span><span role="cell">${n(t.waiting)}</span></div>`).join('')}
+        <div class="ols-types-row ols-types-total" role="row"><span role="rowheader">Total</span><span role="cell">${n(c.total)}</span><span role="cell">${c.total ? '100.0%' : '0.0%'}</span><span role="cell" class="ols-t-pass">${n(c.passed)}</span><span role="cell" class="ols-t-fail">${n(c.notPassed)}</span><span role="cell">${n(c.waiting)}</span></div>
       </div>
-      <div class="card-sub">Type = Qase “Test Case Type”, Exceptional = the case tests a ticket EC item; otherwise Qase, or the agreed keyword rule. </div>
+      <div class="card-sub">Type = Qase “Test Case Type”; Empty = no type set in Qase.</div>
     </div>`
 }
 
@@ -1275,6 +1628,7 @@ function animateOls(root) {
 }
 
 // ── OLS case table (spec docs/sdd/ols-tab R16–R18) ──────────────────────────────────────────────
+const OLS_TYPES = [['happyPath', 'Happy Path'], ['failureScenario', 'Failure Scenario'], ['edgeCase', 'Edge Case'], ['exceptionalCase', 'Exceptional Case']]
 const OC_STATUSES = ['PASSED', 'FAILED', 'FLAKY', 'SKIPPED', 'NOT RUN', 'TO BE AUTOMATED']
 const OC_COLS = [
   ['qaseId', 'Qase ID', 'c-id'], ['caseKey', 'Case', 'c-case'], ['title', 'Title', 'c-title'], ['status', 'Status', 'c-st'],
