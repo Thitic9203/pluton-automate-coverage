@@ -1394,7 +1394,7 @@ async function renderLive(tab, card = null) {
     if (tab.manual === 'PYR') {
       try {
         const r = await fetch('/api/manual-cases', { cache: 'no-store', signal: AbortSignal.timeout(MA_PAGE_TIMEOUT_MS) })
-        if (r.ok) manualIds = (await import('/manual-cases-core.mjs')).pyriteManualIds(await r.json())
+        if (r.ok) manualIds = core.pyriteManualIds(await r.json())
       } catch { manualIds = null } // R3: count every case, the result says manualExcluded null
     }
     d = await core[tab.build]({ fetchJson, ...(tab.args ? tab.args() : {}), ...(manualIds ? { manualIds } : {}) }) // R26: measuredAt = now

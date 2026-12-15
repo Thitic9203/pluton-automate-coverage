@@ -342,3 +342,13 @@ export function latestRunUrl(project, id) {
   if (!LATEST_RUN_PROJECTS.has(project) || !Number.isInteger(id) || id <= 0) throw new Error('latestRunUrl: bad project or id')
   return `https://app.qase.io/run/${project}/dashboard/${id}`
 }
+
+/** automate-yes-only R1, R4: the Qase ids of the manual list's Pyrite rows (`PYRITE-<id>`); OLS rows name no Qase id. */
+export function pyriteManualIds(data) {
+  const out = new Set()
+  for (const c of (data && data.cases) || []) {
+    const m = /^PYRITE-(\d+)$/.exec(String(c.caseId || ''))
+    if (m) out.add(Number(m[1]))
+  }
+  return out
+}
