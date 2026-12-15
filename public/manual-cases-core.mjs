@@ -19,3 +19,6 @@ export function manualCasesSection(data, project, formatTime = s => s) {
 }
 
 export const manualCasesUnavailable = msg => `<details class="chart-card mc-card" lang="th"><summary class="mc-sum"><span>เคส Manual</span> <b class="mc-count">–</b></summary><p class="mc-empty">ยังอ่านรายการไม่ได้ (${esc(msg)})</p></details>`
+
+// automate-yes-only R1, R4: pyriteManualIds lives in ma-progress-core.mjs (the board parity sandbox imports only that module)
+export { pyriteManualIds } from './ma-progress-core.mjs'

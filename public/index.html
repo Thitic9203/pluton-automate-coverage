@@ -1389,7 +1389,15 @@ async function renderLive(tab, card = null) {
       if (!res.ok) throw Object.assign(new Error('Qase HTTP ' + res.status), { status: res.status, retryAfter: res.headers.get('Retry-After') }) // R12
       return res.json()
     }))
-    d = await core[tab.build]({ fetchJson, ...(tab.args ? tab.args() : {}) }) // R26: measuredAt = now
+    // automate-yes-only R1, R3: the Pyrite tab counts Automate Yes only; the manual list read fails open (manualIds absent)
+    let manualIds = null
+    if (tab.manual === 'PYR') {
+      try {
+        const r = await fetch('/api/manual-cases', { cache: 'no-store', signal: AbortSignal.timeout(MA_PAGE_TIMEOUT_MS) })
+        if (r.ok) manualIds = core.pyriteManualIds(await r.json())
+      } catch { manualIds = null } // R3: count every case, the result says manualExcluded null
+    }
+    d = await core[tab.build]({ fetchJson, ...(tab.args ? tab.args() : {}), ...(manualIds ? { manualIds } : {}) }) // R26: measuredAt = now
     if (!liveValid(tab, d)) throw new Error('unexpected shape')
   } catch (e) {
     await card
