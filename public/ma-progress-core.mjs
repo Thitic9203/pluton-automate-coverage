@@ -165,8 +165,10 @@ export function buildOlsOverview({ fetchJson, now = new Date() }) {
 // "automated" = field 97 for both projects; the pyrite-qa-e2e test-title id list (/api/pyrite-automated) is no longer read.
 // qase-latest-run-link K7 (pluton-ai-agent qase-latest-run L12): the automated run is the one recreated run titled exactly
 // LATEST_RUN_TITLE (defined below, hoisted at call time); the old "Pyrite Automate ·" rounds are deleted by L8.
-export async function buildPyriteOverview({ fetchJson, now = new Date() }) {
-  return buildOverview({ fetchJson, now, project: 'Pyrite', runFilter: r => isLatestRunTitle(r.title), automatedIf: automationStatusAutomated, e2eOnly: true })
+export async function buildPyriteOverview({ fetchJson, now = new Date(), manualIds = null }) {
+  // automate-yes-only R1, R3: the manual list's PYRITE-<id> cases leave every count; no list read = count every case, manualExcluded null
+  const o = await buildOverview({ fetchJson, now, project: 'Pyrite', runFilter: r => isLatestRunTitle(r.title), automatedIf: automationStatusAutomated, e2eOnly: true, exclude: manualIds })
+  return { ...o, manualExcluded: manualIds ? manualIds.size : null }
 }
 
 // Spec e2e-only R1, R3, R6: Qase custom field 57 "IsE2E" (selectbox "1" Yes, "2" No); no entry or empty = unclassified.
@@ -181,7 +183,7 @@ export function e2eOf(c) { // exported for lib/e2e-tickets-core.mjs (e2e-only R1
 }
 
 // Spec live-qase-tabs R2–R4: each case takes its result from the newest completed run that lists it.
-async function buildOverview({ fetchJson: rawFetch, now, project, runFilter = null, automated = null, automatedIf = null, e2eOnly = false }) {
+async function buildOverview({ fetchJson: rawFetch, now, project, runFilter = null, automated = null, automatedIf = null, e2eOnly = false, exclude = null }) {
   const fetchJson = limited(rawFetch, MAX_IN_FLIGHT) // tab-load-5s R4: one in-flight cap for the whole tab load
   const [cases, allRuns] = await Promise.all([ // tab-load-5s R2
     fetchAll(fetchJson, `/case/${project}`),
@@ -191,7 +193,8 @@ async function buildOverview({ fetchJson: rawFetch, now, project, runFilter = nu
   const automatedSet = automated ? await automated : null
   const isAutomated = c => automatedSet ? automatedSet.has(c.id) : automatedIf ? automatedIf(c) : c.automation === AUTOMATED
 
-  const own = cases // ma-every-suite E1: every tab counts every case of its project
+  // ma-every-suite E1: every tab counts every case of its project; automate-yes-only R1: except the listed Automate = No cases
+  const own = exclude ? cases.filter(c => !exclude.has(Number(c.id))) : cases
   let e2e // OLS and Pyrite: the e2e block carries the six numbers; the status block counts every case (qase-latest-run L4, owner 4 Dec 2026)
   if (e2eOnly) {
     // script-prep-flow R17: six numbers over every case — all / Yes / No, each automated (field 97) vs not

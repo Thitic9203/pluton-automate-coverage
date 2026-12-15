@@ -19,3 +19,13 @@ export function manualCasesSection(data, project, formatTime = s => s) {
 }
 
 export const manualCasesUnavailable = msg => `<details class="chart-card mc-card" lang="th"><summary class="mc-sum"><span>เคส Manual</span> <b class="mc-count">–</b></summary><p class="mc-empty">ยังอ่านรายการไม่ได้ (${esc(msg)})</p></details>`
+
+/** automate-yes-only R1, R4: the Qase ids of the list's Pyrite rows (`PYRITE-<id>`); OLS rows name no Qase id. */
+export function pyriteManualIds(data) {
+  const out = new Set()
+  for (const c of (data && data.cases) || []) {
+    const m = /^PYRITE-(\d+)$/.exec(String(c.caseId || ''))
+    if (m) out.add(Number(m[1]))
+  }
+  return out
+}

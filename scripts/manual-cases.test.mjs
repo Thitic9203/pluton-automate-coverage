@@ -81,3 +81,9 @@ test('the committed copy public/data/manual-cases.json passes the shape check', 
   const { manualCasesValid } = await import('../public/manual-cases-core.mjs')
   assert.equal(manualCasesValid(JSON.parse(readFileSync(new URL('../public/data/manual-cases.json', import.meta.url), 'utf8'))), true)
 })
+
+test('automate-yes-only R1 R4: pyriteManualIds reads PYRITE-<id> rows only', async () => {
+  const { pyriteManualIds } = await import('../public/manual-cases-core.mjs')
+  const s = pyriteManualIds({ cases: [{ project: 'PYR', caseId: 'PYRITE-3800' }, { project: 'OLS', caseId: 'REC-003' }, { project: 'PYR', caseId: 'PYRITE-2742' }] })
+  assert.deepEqual([...s].sort((a, b) => a - b), [2742, 3800])
+})

@@ -433,3 +433,14 @@ test('ma-tab-same-layout M1/M2 + ma-every-suite E1/E2: MA six numbers from field
   assert.equal(o.e2e.projectTotal, 5)
   assert.equal(o.cases.waiting, 3) // cases 2 and 5 wait: field 97 is not Automated; case 3 has no 97
 })
+
+// automate-yes-only R1, R3 (owner 15 Dec 2026): a Pyrite case on the manual list (Automate = No) leaves every count; no list = unchanged
+test('automate-yes-only R1 R3: a listed Pyrite case is out of total, waiting and the six numbers; without the list nothing changes', async () => {
+  const cases = [f97(kase(1, 1, 0)), kase(2, 1, 0), kase(3, 1, 0)].map(yes)
+  const all = await core.buildPyriteOverview({ fetchJson: ovMock({ cases, runs: [] }), now: NOW2 })
+  const cut = await core.buildPyriteOverview({ fetchJson: ovMock({ cases, runs: [] }), now: NOW2, manualIds: new Set([3]) })
+  assert.equal(all.cases.total, 3); assert.equal(cut.cases.total, 2)
+  assert.equal(cut.cases.waiting, all.cases.waiting - 1)
+  assert.equal(cut.e2e.six.all.not, all.e2e.six.all.not - 1)
+  assert.equal(cut.manualExcluded, 1); assert.equal(all.manualExcluded, null)
+})
