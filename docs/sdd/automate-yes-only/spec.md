@@ -33,6 +33,16 @@ Owner 15 Dec 2026 (pluton-ai-agent chat): "ข้อไหนเป็น manual
   read, Pyrite counts every case and `manualExcluded` is null. The list-based "เคส Manual" `<details>` (R2) is replaced by the R5
   table on every tab. Source: owner 16 Dec 2026 "ตารางและ logic ของ 3 tab ใช้เหมือนกันนะ ทั้ง Mica, OLS, Pyrite".
 
+- R5b (16 Dec 2026, amends R5 and R6) The section and table read in English, professional wording: title "Manual Test Cases
+  Excluded from Automation Coverage" with the row count, one line under it "These cases cannot be automated or cannot run on the DEV
+  environment, so they are not counted in the figures above."; columns `Case ID`, `Test Case`, `Module`, `Reason` (the reason text stays
+  as written in Qase, Thai). Rows are ordered so cases with the same reason sit together: by the reason text (Thai collation), then by
+  Qase id. Rows per page is a dropdown menu (a button that opens a list of 25 / 50 / 75 / 100; not a native `<select>`, global UI rule),
+  default 25, with `Page n of m` and Previous / Next. Every row shows a module: the case's Qase suite title, and a case with no suite is
+  moved into its correct Qase suite at the source (never a guessed label in the dashboard); `—` stays only as the failed-read fallback.
+  Source: owner 16 Dec 2026 "หัวตารางและหัว section ใช้อังกฤษทั้งหมด และปรับดีไซน์ของ pagination เป็น dropdown และทุกเคสต้องมีโมดูลที่ถูกต้องไม่เว้นว่าง
+  การเรียงเคส เรียงตามเหตุผลกลุ่มเดียวกันอยู่ต่อกัน" and "ปรับชื่อหัว section ให้มืออาชีพกว่านี้".
+
 ## Done when
 - Unit test: a Pyrite case on the list is out of total, waiting and the six numbers; with no list the counts are unchanged.
 - Live: the Pyrite tab total equals the Qase live case count minus the listed Pyrite cases.
