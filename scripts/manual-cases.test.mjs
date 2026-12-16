@@ -87,3 +87,26 @@ test('automate-yes-only R1 R4: pyriteManualIds reads PYRITE-<id> rows only', asy
   const s = pyriteManualIds({ cases: [{ project: 'PYR', caseId: 'PYRITE-3800' }, { project: 'OLS', caseId: 'REC-003' }, { project: 'PYR', caseId: 'PYRITE-2742' }] })
   assert.deepEqual([...s].sort((a, b) => a - b), [2742, 3800])
 })
+
+// automate-yes-only R5 (owner 16 Dec 2026): the OLS Manual table from the live Qase read
+test('automate-yes-only R5 R6: Manual table: Qase links, Thai headers, pinned header, 25 a page with 25/50/75/100', async () => {
+  const mc = await import('../public/manual-cases-core.mjs')
+  const rows = Array.from({ length: 60 }, (_, i) => ({ id: i + 1, code: 'OLS', title: `เคส ${i + 1} <b>`, module: 'โมดูล A', reason: 'เหตุผล' }))
+  const html = mc.manualSection(rows)
+  assert.match(html, /ไม่ถูกนับรวมในสถิติข้างต้น/)
+  for (const h of ['ID', 'ชื่อเคส', 'โมดูล', 'เหตุผล']) assert.match(html, new RegExp(`<th scope="col"[^>]*>${h}</th>`))
+  assert.match(html, /href="https:\/\/app\.qase\.io\/case\/OLS-1" target="_blank" rel="noopener"/)
+  assert.equal((html.match(/<tr data-row/g) || []).length, 25)
+  assert.match(html, /หน้า 1 \/ 3/)
+  for (const n of [25, 50, 75, 100]) assert.match(html, new RegExp(`data-mc-size="${n}" aria-pressed="${n === 25}"`))
+  assert.ok(!html.includes('<select'), 'no native select')
+  assert.ok(!html.includes('<b>'), 'titles are escaped')
+  assert.equal((mc.manualSection(rows, { page: 3, size: 25 }).match(/<tr data-row/g) || []).length, 10)
+  assert.match(mc.manualSection([]), /ไม่มีเคส Manual/)
+})
+
+test('automate-yes-only R6: the link uses each row Qase code (MA, PYRITE)', async () => {
+  const mc = await import('../public/manual-cases-core.mjs')
+  const html = mc.manualSection([{ id: 7, code: 'PYRITE', title: 't', module: 'm', reason: 'r' }, { id: 9, code: 'MA', title: 't', module: 'm', reason: 'r' }])
+  assert.match(html, /app\.qase\.io\/case\/PYRITE-7"/); assert.match(html, /app\.qase\.io\/case\/MA-9"/)
+})

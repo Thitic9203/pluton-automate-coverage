@@ -400,6 +400,15 @@ body::-webkit-scrollbar { display: none; }
 .mc-table th, .mc-table td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--border); vertical-align:top; overflow-wrap:anywhere; }
 .mc-table th { font-size:12px; color:var(--muted); font-weight:600; }
 .mc-id { font-family:'JetBrains Mono',monospace; white-space:nowrap; }
+.mcx-title { display:flex; align-items:center; gap:10px; margin:0; font-size:15px; font-weight:600; color:var(--text); }
+.mcx-note { margin:6px 0 0; font-size:13px; color:var(--muted); }
+.mcx-scroll { max-height:70vh; overflow:auto; }
+.mcx-scroll thead th { position:sticky; top:0; z-index:1; background:var(--card); box-shadow:inset 0 -1px 0 var(--border); }
+.mcx-scroll a { color:inherit; text-decoration:underline; }
+.mcx-nav { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:10px; font-size:13px; color:var(--muted); }
+.mcx-nav button { min-height:44px; min-width:44px; padding:0 12px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--text); font:inherit; cursor:pointer; }
+.mcx-nav button[aria-pressed="true"] { border-color:var(--text); font-weight:600; }
+.mcx-nav button:disabled { opacity:.45; cursor:default; }
 .mc-empty, .mc-meta { margin:8px 0 0; font-size:12px; color:var(--muted); overflow-wrap:anywhere; }
 .e2e-figs { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:10px 14px; margin-bottom:12px; }
 .e2e-fig { min-width:0; }
@@ -1394,7 +1403,7 @@ async function renderLive(tab, card = null) {
     if (tab.manual === 'PYR') {
       try {
         const r = await fetch('/api/manual-cases', { cache: 'no-store', signal: AbortSignal.timeout(MA_PAGE_TIMEOUT_MS) })
-        if (r.ok) manualIds = core.pyriteManualIds(await r.json())
+        if (r.ok) manualIds = core.pyriteManualReasons(await r.json()) // automate-yes-only R6: id -> reason
       } catch { manualIds = null } // R3: count every case, the result says manualExcluded null
     }
     d = await core[tab.build]({ fetchJson, ...(tab.args ? tab.args() : {}), ...(manualIds ? { manualIds } : {}) }) // R26: measuredAt = now
@@ -1489,7 +1498,7 @@ function paintLive(tab, d, refresh, animate) {
       </div>
     </div>
     ${tab.e2e ? e2eCard(d.e2e) : ''}
-    ${tab.manual ? '<div id="manual-cases-slot" data-manual-slot></div>' : ''}
+    <div id="manual-cases-slot" data-manual-slot></div>
     <div class="${extra ? 'ols-row' : ''}">
       <div class="chart-card">
         <h3>Case progress</h3>
@@ -1515,27 +1524,26 @@ ${tab.latest ? `        <dt>Latest run</dt><dd id="latest-run-note" data-latest-
       </dl>
     </div>
     ${tab.view === 'ols' ? '<section class="oc" id="ols-cases" aria-label="OLS cases"></section>' : ''}`
-  if (tab.manual) fillManualCases(tab).catch(() => {}) // never an unhandled rejection: the slot just stays empty
+  fillManualCases(d).catch(() => {}) // automate-yes-only R5, R6: every tab, from this payload; never an unhandled rejection
   if (animate) animateOls(content)
   if (tab.view === 'ols') renderOlsCases(d)
 }
 
-// every-case-automate R20a (c) T23: fills the slot after paint, never blocks the tab; a failed read shows "unavailable", never a number.
-async function fillManualCases(tab) {
+// automate-yes-only R5, R6 (owner 16 Dec 2026): the Manual table of every tab, from the tab's own payload (`d.manualCases`); a cached
+// payload from before R5 has none and leaves the slot empty. Page and page size are kept per slot; clicks re-render it in place.
+async function fillManualCases(d) {
   const slot = document.getElementById('manual-cases-slot')
-  if (!slot) return
-  try {
-    const mc = await import('/manual-cases-core.mjs')
-    const res = await fetch('/api/manual-cases', { cache: 'no-store' })
-    const data = await Promise.resolve().then(() => res.json()).catch(() => null)
-    if (!res.ok) throw new Error((data && data.errorMessage) || 'HTTP ' + res.status)
-    if (!mc.manualCasesValid(data)) throw new Error('unexpected shape')
-    const cur = document.getElementById('manual-cases-slot')
-    if (cur === slot) slot.innerHTML = mc.manualCasesSection(data, tab.manual, s => formatBkkTime(new Date(s)))
-  } catch (e) {
-    const cur = document.getElementById('manual-cases-slot')
-    if (cur === slot) slot.innerHTML = (await import('/manual-cases-core.mjs')).manualCasesUnavailable(e.message)
+  if (!slot || !Array.isArray(d && d.manualCases)) return
+  const mc = await import('/manual-cases-core.mjs')
+  const state = { page: 1, size: 25 }
+  const draw = () => { if (document.getElementById('manual-cases-slot') === slot) slot.innerHTML = mc.manualSection(d.manualCases, state) }
+  slot.onclick = e => {
+    const b = e.target.closest('button')
+    if (!b || !slot.contains(b) || b.disabled) return
+    if (b.dataset.mcSize) { state.size = Number(b.dataset.mcSize); state.page = 1 } else if (b.dataset.mcPage) state.page = Number(b.dataset.mcPage)
+    draw()
   }
+  draw()
 }
 
 // script-prep-flow R17 (pluton-ai-agent, owner 3 Dec 2026): per project, all cases / IsE2E Yes / IsE2E No, each automated
