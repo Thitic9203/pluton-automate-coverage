@@ -48,5 +48,9 @@ export function manualSection(rows, { page = 1, size = 25, open = false } = {}) 
     '<th scope="col">Case ID</th><th scope="col">Test Case</th><th scope="col">Module</th><th scope="col">Reason</th></tr></thead><tbody>' + body + '</tbody></table></div>' + nav + '</section>'
 }
 
+// R5b: an outside click closes the rows-per-page menu. Read "outside" from the event path captured at dispatch
+// (`event.composedPath()`): the menu click re-renders the slot, so its target is detached when the document listener runs.
+export const clickIsOutside = (path, slot) => !(Array.isArray(path) && path.includes(slot))
+
 // automate-yes-only R1, R4: pyriteManualIds lives in ma-progress-core.mjs (the board parity sandbox imports only that module)
 export { pyriteManualIds, pyriteManualReasons } from './ma-progress-core.mjs'
