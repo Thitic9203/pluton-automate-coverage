@@ -406,12 +406,13 @@ body::-webkit-scrollbar { display: none; }
 .mcx-scroll thead th { position:sticky; top:0; z-index:1; background:var(--card); box-shadow:inset 0 -1px 0 var(--border); }
 .mcx-scroll a { color:inherit; text-decoration:underline; }
 .mcx-nav { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:10px; font-size:13px; color:var(--muted); }
-.mcx-nav button { min-height:44px; min-width:44px; padding:0 12px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--text); font:inherit; cursor:pointer; }
+/* R5c: body zoom is var(--ui-scale) (ui-scale-70 R1); size by 44px / scale so the tap target is 44px on screen (UI rule 19) */
+.mcx-nav button { min-height:calc(44px / var(--ui-scale)); min-width:calc(44px / var(--ui-scale)); padding:0 12px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--text); font:inherit; cursor:pointer; }
 .mcx-menu { position:relative; }
 /* R5b: the rows-per-page list opens upward (the control sits at the bottom of the card), inside the viewport */
 .mcx-list { position:absolute; left:0; bottom:calc(100% + 4px); z-index:5; min-width:100%; margin:0; padding:4px 0; list-style:none; background:var(--surface); border:1px solid var(--border); border-radius:8px; box-shadow:0 6px 20px rgba(0,0,0,.25); }
 .mcx-list[hidden] { display:none; }
-.mcx-list li { min-height:44px; display:flex; align-items:center; padding:0 14px; color:var(--text); cursor:pointer; }
+.mcx-list li { min-height:calc(44px / var(--ui-scale)); display:flex; align-items:center; padding:0 14px; color:var(--text); cursor:pointer; }
 .mcx-list li:hover, .mcx-list li:focus { background:var(--surface-hover); outline:none; }
 .mcx-list li[aria-selected="true"] { font-weight:600; }
 .mcx-nav button:disabled { opacity:.45; cursor:default; }
