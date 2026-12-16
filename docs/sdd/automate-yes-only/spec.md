@@ -43,6 +43,11 @@ Owner 15 Dec 2026 (pluton-ai-agent chat): "ข้อไหนเป็น manual
   Source: owner 16 Dec 2026 "หัวตารางและหัว section ใช้อังกฤษทั้งหมด และปรับดีไซน์ของ pagination เป็น dropdown และทุกเคสต้องมีโมดูลที่ถูกต้องไม่เว้นว่าง
   การเรียงเคส เรียงตามเหตุผลกลุ่มเดียวกันอยู่ต่อกัน" and "ปรับชื่อหัว section ให้มืออาชีพกว่านี้".
 
+- R5c (16 Dec 2026) Every control of the Manual table (rows-per-page button, its list options, Previous / Next) is at least 44 px
+  tall (buttons also 44 px wide) as rendered on screen. The page body is zoomed by `--ui-scale` (0.7, ui-scale-70 R1), so the CSS
+  sizes are `calc(44px / var(--ui-scale))`, the same way `#app` sizes its height (ui-scale-70 R3). Source: global UI rule 19 (tap target
+  >= 44 px); measured live 16 Dec 2026: 31 px; owner "แก้เลย".
+
 ## Done when
 - Unit test: a Pyrite case on the list is out of total, waiting and the six numbers; with no list the counts are unchanged.
 - Live: the Pyrite tab total equals the Qase live case count minus the listed Pyrite cases.

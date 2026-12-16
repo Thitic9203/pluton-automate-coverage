@@ -130,3 +130,15 @@ test('automate-yes-only R5b: a click whose dispatch path holds the slot is insid
   assert.equal(mc.clickIsOutside([{ id: 'other' }, { id: 'body' }], slot), true)
   assert.equal(mc.clickIsOutside([], slot), true)
 })
+
+// automate-yes-only R5c (owner 16 Dec 2026 "แก้เลย", global UI rule 19 tap target >= 44px): body has zoom: var(--ui-scale) (0.7,
+// ui-scale-70 R1), so a plain 44px renders 31px; the Manual table controls size by 44px / --ui-scale, like #app's ui-scale-70 R3
+test('automate-yes-only R5c: Manual table controls stay 44px on screen under the body zoom', async () => {
+  const { readFileSync } = await import('node:fs')
+  const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8')
+  for (const sel of ['.mcx-nav button', '.mcx-list li']) {
+    const rule = html.match(new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\{[^}]*\\}'))?.[0] ?? ''
+    assert.match(rule, /min-height:\s*calc\(44px \/ var\(--ui-scale\)\)/, `${sel} min-height`)
+  }
+  assert.match(html.match(/\.mcx-nav button \{[^}]*\}/)[0], /min-width:\s*calc\(44px \/ var\(--ui-scale\)\)/)
+})
