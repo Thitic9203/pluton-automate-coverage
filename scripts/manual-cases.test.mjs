@@ -93,20 +93,30 @@ test('automate-yes-only R5 R6: Manual table: Qase links, Thai headers, pinned he
   const mc = await import('../public/manual-cases-core.mjs')
   const rows = Array.from({ length: 60 }, (_, i) => ({ id: i + 1, code: 'OLS', title: `เคส ${i + 1} <b>`, module: 'โมดูล A', reason: 'เหตุผล' }))
   const html = mc.manualSection(rows)
-  assert.match(html, /ไม่ถูกนับรวมในสถิติข้างต้น/)
-  for (const h of ['ID', 'ชื่อเคส', 'โมดูล', 'เหตุผล']) assert.match(html, new RegExp(`<th scope="col"[^>]*>${h}</th>`))
+  assert.match(html, /Manual Test Cases Excluded from Automation Coverage/)
+  assert.match(html, /not counted in the figures above/)
+  for (const h of ['Case ID', 'Test Case', 'Module', 'Reason']) assert.match(html, new RegExp(`<th scope="col"[^>]*>${h}</th>`))
   assert.match(html, /href="https:\/\/app\.qase\.io\/case\/OLS-1" target="_blank" rel="noopener"/)
   assert.equal((html.match(/<tr data-row/g) || []).length, 25)
-  assert.match(html, /หน้า 1 \/ 3/)
-  for (const n of [25, 50, 75, 100]) assert.match(html, new RegExp(`data-mc-size="${n}" aria-pressed="${n === 25}"`))
+  assert.match(html, /Page 1 of 3/)
+  // R5b: rows per page is a dropdown menu (button + listbox), never a native select
+  assert.match(html, /<button type="button" data-mc-menu aria-haspopup="listbox" aria-expanded="false"[^>]*>Rows per page: 25/)
+  for (const n of [25, 50, 75, 100]) assert.match(html, new RegExp(`<li role="option" data-mc-size="${n}" aria-selected="${n === 25}"`))
   assert.ok(!html.includes('<select'), 'no native select')
   assert.ok(!html.includes('<b>'), 'titles are escaped')
   assert.equal((mc.manualSection(rows, { page: 3, size: 25 }).match(/<tr data-row/g) || []).length, 10)
-  assert.match(mc.manualSection([]), /ไม่มีเคส Manual/)
+  assert.match(mc.manualSection([]), /No manual test cases/)
 })
 
 test('automate-yes-only R6: the link uses each row Qase code (MA, PYRITE)', async () => {
   const mc = await import('../public/manual-cases-core.mjs')
   const html = mc.manualSection([{ id: 7, code: 'PYRITE', title: 't', module: 'm', reason: 'r' }, { id: 9, code: 'MA', title: 't', module: 'm', reason: 'r' }])
   assert.match(html, /app\.qase\.io\/case\/PYRITE-7"/); assert.match(html, /app\.qase\.io\/case\/MA-9"/)
+})
+
+test('automate-yes-only R5b: rows with the same reason sit together (reason, then id)', async () => {
+  const mc = await import('../public/manual-cases-core.mjs')
+  const rows = [{ id: 9, code: 'OLS', title: 'a', module: 'm', reason: 'ข' }, { id: 3, code: 'OLS', title: 'b', module: 'm', reason: 'ก' }, { id: 1, code: 'OLS', title: 'c', module: 'm', reason: 'ข' }, { id: 5, code: 'OLS', title: 'd', module: 'm', reason: 'ก' }]
+  const ids = [...mc.manualSection(rows).matchAll(/case\/OLS-(\d+)"/g)].map(m => Number(m[1]))
+  assert.deepEqual(ids, [3, 5, 1, 9])
 })

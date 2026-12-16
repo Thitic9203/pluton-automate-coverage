@@ -407,7 +407,13 @@ body::-webkit-scrollbar { display: none; }
 .mcx-scroll a { color:inherit; text-decoration:underline; }
 .mcx-nav { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:10px; font-size:13px; color:var(--muted); }
 .mcx-nav button { min-height:44px; min-width:44px; padding:0 12px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--text); font:inherit; cursor:pointer; }
-.mcx-nav button[aria-pressed="true"] { border-color:var(--text); font-weight:600; }
+.mcx-menu { position:relative; }
+/* R5b: the rows-per-page list opens upward (the control sits at the bottom of the card), inside the viewport */
+.mcx-list { position:absolute; left:0; bottom:calc(100% + 4px); z-index:5; min-width:100%; margin:0; padding:4px 0; list-style:none; background:var(--surface); border:1px solid var(--border); border-radius:8px; box-shadow:0 6px 20px rgba(0,0,0,.25); }
+.mcx-list[hidden] { display:none; }
+.mcx-list li { min-height:44px; display:flex; align-items:center; padding:0 14px; color:var(--text); cursor:pointer; }
+.mcx-list li:hover, .mcx-list li:focus { background:var(--surface-hover); outline:none; }
+.mcx-list li[aria-selected="true"] { font-weight:600; }
 .mcx-nav button:disabled { opacity:.45; cursor:default; }
 .mc-empty, .mc-meta { margin:8px 0 0; font-size:12px; color:var(--muted); overflow-wrap:anywhere; }
 .e2e-figs { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:10px 14px; margin-bottom:12px; }
@@ -1535,13 +1541,35 @@ async function fillManualCases(d) {
   const slot = document.getElementById('manual-cases-slot')
   if (!slot || !Array.isArray(d && d.manualCases)) return
   const mc = await import('/manual-cases-core.mjs')
-  const state = { page: 1, size: 25 }
+  const state = { page: 1, size: 25, open: false }
   const draw = () => { if (document.getElementById('manual-cases-slot') === slot) slot.innerHTML = mc.manualSection(d.manualCases, state) }
+  // R5b: the rows-per-page dropdown (button + listbox) opens on click, picks on click / Enter, closes on Escape or an outside click
   slot.onclick = e => {
+    const opt = e.target.closest('[data-mc-size]')
     const b = e.target.closest('button')
+    if (opt && slot.contains(opt)) { state.size = Number(opt.dataset.mcSize); state.page = 1; state.open = false; draw(); return }
     if (!b || !slot.contains(b) || b.disabled) return
-    if (b.dataset.mcSize) { state.size = Number(b.dataset.mcSize); state.page = 1 } else if (b.dataset.mcPage) state.page = Number(b.dataset.mcPage)
-    draw()
+    if (b.hasAttribute('data-mc-menu')) {
+      state.open = !state.open; draw()
+      if (state.open) { const sel = slot.querySelector('[data-mc-size][aria-selected="true"]'); if (sel) sel.focus() }
+      return
+    }
+    if (b.dataset.mcPage) { state.page = Number(b.dataset.mcPage); state.open = false; draw() }
+  }
+  slot.onkeydown = e => {
+    if (!state.open) return
+    const opts = [...slot.querySelectorAll('[data-mc-size]')]
+    const i = opts.indexOf(document.activeElement)
+    if (e.key === 'Escape') { state.open = false; draw(); const m = slot.querySelector('[data-mc-menu]'); if (m) m.focus() }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = opts[(i + (e.key === 'ArrowDown' ? 1 : opts.length - 1)) % opts.length]; if (n) n.focus() }
+    else if ((e.key === 'Enter' || e.key === ' ') && i >= 0) { e.preventDefault(); state.size = Number(opts[i].dataset.mcSize); state.page = 1; state.open = false; draw() }
+  }
+  if (!window.__mcOutside) { // one listener for the page: an outside click closes an open menu
+    window.__mcOutside = true
+    document.addEventListener('click', e => {
+      const s = document.getElementById('manual-cases-slot')
+      if (s && !s.contains(e.target) && s.querySelector('[data-mc-menu][aria-expanded="true"]')) s.querySelector('[data-mc-menu]').click()
+    })
   }
   draw()
 }
