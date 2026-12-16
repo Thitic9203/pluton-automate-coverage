@@ -372,10 +372,10 @@ test('live-qase-tabs R3a: OLS reads "Automation Status" custom field 97, not the
   const cases = [k(1, 0, '2'), k(2, 0, '2'), k(3, 2, '1'), k(4, 0, '2'), k(5, 2, null)]
   const runs = [run(5, '2026-11-27 10:00:00', [4])]
   const o = await core.buildOlsOverview({ fetchJson: ovMock({ cases, runs, results: { 5: [{ case_id: 4, status: 'passed' }] } }), now: NOW2 })
-  // 1, 2: field 97 Automated, no result -> not run; 4: passed; 5: system field says automated but no field 97 -> to be automated;
-  // 3: field 97 Manual -> out of every count (automate-yes-only R4, 16 Dec 2026; before it, Manual counted as to be automated)
-  assert.deepEqual([o.cases.passed, o.cases.notPassed, o.cases.waiting, o.breakdown.notRun], [1, 2, 1, 2])
-  assert.equal(o.cases.total, 4); assert.equal(o.manualExcluded, 1)
+  // 1, 2: field 97 Automated, no result -> not run; 4: passed; 3: system field says automated but field 97 Manual with no reason line
+  // -> to be automated (automate-yes-only R4); 5: system field says automated but no field 97 -> to be automated
+  assert.deepEqual([o.cases.passed, o.cases.notPassed, o.cases.waiting, o.breakdown.notRun], [1, 2, 2, 2])
+  assert.equal(o.cases.total, 5); assert.equal(o.manualExcluded, 0)
 })
 
 // ---- spec docs/sdd/e2e-only ----
@@ -447,13 +447,34 @@ test('automate-yes-only R1 R3: a listed Pyrite case is out of total, waiting and
   assert.equal(cut.manualExcluded, 1); assert.equal(all.manualExcluded, null)
 })
 
-// automate-yes-only R4 (owner 16 Dec 2026 "แก้จ้า OLS ด้วยจ้า"): an OLS case with field 97 = Manual (1) leaves every count of the OLS tab
-test('automate-yes-only R4: an OLS field-97 Manual case is out of total, waiting and the six numbers', async () => {
-  const cases = [f97(kase(1, 1, 0)), kase(2, 1, 0), f97(kase(3, 1, 0), '1'), f97(kase(4, 1, 0), '1')].map(yes)
+// automate-yes-only R4 (owner 16 Dec 2026 "แก้จ้า OLS ด้วยจ้า"): an OLS field-97 Manual case WITH a `Manual (…):` reason line leaves every
+// count; one without the line is a not-yet-scripted case (automation-sync.ts writes Manual for those) and stays To be automated
+const why = (c, text) => ({ ...c, description: `ขั้นตอน\n${text}\nisE2E: Yes — x` })
+test('automate-yes-only R4: only a Manual case with a reason line leaves the counts; a bare Manual stays To be automated', async () => {
+  const cases = [f97(kase(1, 1, 0)), kase(2, 1, 0),
+    why(f97(kase(3, 1, 0), '1'), 'Manual (NOT RUNNABLE บน DEV): ต้องใช้บัญชีที่ยังไม่มี (a.ts:1) · ปลดล็อก: เจ้าของงานยืนยัน'),
+    f97(kase(4, 1, 0), '1')].map(yes)
   const o = await core.buildOlsOverview({ fetchJson: ovMock({ cases, runs: [] }), now: NOW2 })
-  assert.equal(o.cases.total, 2)
-  assert.equal(o.manualExcluded, 2)
-  assert.equal(o.e2e.six.all.not, 1) // only case 2 is To be automated; the two Manual cases are not counted
-  const none = await core.buildOlsOverview({ fetchJson: ovMock({ cases: [f97(kase(1, 1, 0)), kase(2, 1, 0)].map(yes), runs: [] }), now: NOW2 })
-  assert.equal(none.cases.total, 2); assert.equal(none.manualExcluded, 0)
+  assert.equal(o.cases.total, 3)
+  assert.equal(o.manualExcluded, 1)
+  assert.equal(o.e2e.six.all.not, 2) // cases 2 and 4 are To be automated
+  assert.deepEqual(o.manualCases.map(c => [c.id, c.reason]), [[3, 'ต้องใช้บัญชีที่ยังไม่มี']])
+})
+
+test('automate-yes-only R5: manualReasonOf keeps the short Thai reason', () => {
+  assert.equal(core.manualReasonOf({ description: 'x\nManual (NOT RUNNABLE บน DEV): ลำดับคิวไม่ตรง (media.adapter.ts:559 และผล API) · ปลดล็อก: y' }), 'ลำดับคิวไม่ตรง')
+  assert.equal(core.manualReasonOf({ description: 'isE2E: No — UI only' }), null)
+})
+
+// automate-yes-only R6 (owner 16 Dec 2026 "ตารางและ logic ของ 3 tab ใช้เหมือนกันนะ"): the same rule on MA and Pyrite
+test('automate-yes-only R6: MA drops a Manual case with a reason line; Pyrite drops listed and reason-line cases, reason from either', async () => {
+  const r = 'Manual (NOT RUNNABLE บน DEV): ใช้ ThaID เท่านั้น'
+  const ma = await core.buildMaOverview({ fetchJson: ovMock({ cases: [f97(kase(1, 1, 0)), why(f97(kase(2, 1, 0), '1'), r), f97(kase(3, 1, 0), '1')].map(yes), runs: [] }), now: NOW2 })
+  assert.equal(ma.cases.total, 2); assert.deepEqual(ma.manualCases.map(c => [c.id, c.code, c.reason]), [[2, 'MA', 'ใช้ ThaID เท่านั้น']])
+  const cases = [f97(kase(1, 1, 0)), kase(2, 1, 0), why(f97(kase(3, 1, 0), '1'), r)].map(yes)
+  const py = await core.buildPyriteOverview({ fetchJson: ovMock({ cases, runs: [] }), now: NOW2, manualIds: new Map([[2, 'ไม่มีบัญชีทดสอบ']]) })
+  assert.equal(py.cases.total, 1); assert.equal(py.manualExcluded, 2)
+  assert.deepEqual(py.manualCases.map(c => [c.id, c.code, c.reason]), [[2, 'PYRITE', 'ไม่มีบัญชีทดสอบ'], [3, 'PYRITE', 'ใช้ ThaID เท่านั้น']])
+  const noList = await core.buildPyriteOverview({ fetchJson: ovMock({ cases, runs: [] }), now: NOW2 })
+  assert.equal(noList.cases.total, 3); assert.equal(noList.manualExcluded, null) // R3 unchanged
 })

@@ -147,7 +147,7 @@ function shares(totals, sum) {
 export function buildMaOverview({ fetchJson, now = new Date() }) {
   // ma-tab-same-layout M1, M2 (owner 5 Dec 2026): same field-97 automated + field-57 isE2E six numbers as OLS and Pyrite
   // ma-every-suite E1, E2 (owner 5 Dec 2026 "นับทุก suite"): every suite of MA, so the total equals the Qase repository
-  return buildOverview({ fetchJson, now, project: PROJECT, automatedIf: automationStatusAutomated, e2eOnly: true })
+  return buildManualAware({ fetchJson, now, project: PROJECT, code: 'MA' }) // automate-yes-only R6
 }
 
 /** Spec live-qase-tabs: every case in Qase project OLS. */
@@ -156,15 +156,40 @@ const AUTOMATION_STATUS_FIELD = 97
 // script-prep-flow R8a, R17 (pluton-ai-agent): 97 is a multiselect — read it as a list; automated = any entry is 2 (OLS and Pyrite).
 export const automationStatusAutomated = c => (c.custom_fields || []).some(f => Number(f.id) === AUTOMATION_STATUS_FIELD && f.value != null &&
   (Array.isArray(f.value) ? f.value : String(f.value).split(',')).some(v => String(v).trim() === '2'))
-// automate-yes-only R4 (owner 16 Dec 2026): field 97 Manual (`1`) = Automate No; same multiselect reading as automationStatusAutomated.
+// automate-yes-only R4 (owner 16 Dec 2026): field 97 Manual (`1`), same multiselect reading as automationStatusAutomated.
 export const automationStatusManual = c => (c.custom_fields || []).some(f => Number(f.id) === AUTOMATION_STATUS_FIELD && f.value != null &&
   (Array.isArray(f.value) ? f.value : String(f.value).split(',')).some(v => String(v).trim() === '1'))
+// R4, R5: the `Manual (<kind>): <reason>` line of a case description, short: cut before " · ", file references in brackets dropped.
+export function manualReasonOf(c) {
+  const m = /^Manual \([^)]*\):\s*(.+)$/m.exec(String((c && c.description) || ''))
+  if (!m) return null
+  const short = m[1].split(' · ')[0].replace(/\s*\([^()]*\.(?:ts|tsx|js|mjs|json|md)\b[^()]*\)/g, '').trim()
+  return short || null
+}
+
+// automate-yes-only R4-R6: one rule for MA, OLS and Pyrite. A case leaves every count when field 97 is Manual and it has a reason line,
+// or (Pyrite) it is on the manual list (`listed`: Map id -> reason, or Set). Returns the overview plus `manualExcluded` and `manualCases`.
+async function buildManualAware({ fetchJson, now, project, code, listed = null, runFilter = null }) {
+  const rows = []
+  const excludeIf = c => {
+    const own = automationStatusManual(c) ? manualReasonOf(c) : null
+    const onList = listed ? listed.has(Number(c.id)) : false
+    if (!own && !onList) return false
+    const listReason = onList && listed instanceof Map ? String(listed.get(Number(c.id)) || '') : ''
+    rows.push({ id: Number(c.id), title: String(c.title || ''), suiteId: c.suite_id, reason: own || listReason || '—' })
+    return true
+  }
+  const o = await buildOverview({ fetchJson, now, project, runFilter, automatedIf: automationStatusAutomated, e2eOnly: true, excludeIf })
+  let suites = new Map()
+  if (rows.length) {
+    try { suites = new Map((await fetchAll(fetchJson, `/suite/${project}`)).map(x => [x.id, String(x.title || '')])) } catch { /* R5: module shows — */ } // silent-ok: R5, never fails the tab
+  }
+  const manualCases = rows.sort((a, b) => a.id - b.id).map(r => ({ id: r.id, code, title: r.title, module: suites.get(r.suiteId) || '—', reason: r.reason }))
+  return { ...o, manualExcluded: manualCases.length, manualCases }
+}
+
 export async function buildOlsOverview({ fetchJson, now = new Date() }) {
-  // automate-yes-only R4: the OLS tab counts Automate Yes only; a field-97 Manual case leaves every count
-  let manualExcluded = 0
-  const excludeIf = c => { const out = automationStatusManual(c); if (out) manualExcluded += 1; return out }
-  const o = await buildOverview({ fetchJson, now, project: 'OLS', automatedIf: automationStatusAutomated, e2eOnly: true, excludeIf })
-  return { ...o, manualExcluded }
+  return buildManualAware({ fetchJson, now, project: 'OLS', code: 'OLS' }) // automate-yes-only R4, R6
 }
 
 /** Spec pyrite-tab-pluton R2: every case in Qase project Pyrite. */
@@ -174,8 +199,9 @@ export async function buildOlsOverview({ fetchJson, now = new Date() }) {
 // LATEST_RUN_TITLE (defined below, hoisted at call time); the old "Pyrite Automate ·" rounds are deleted by L8.
 export async function buildPyriteOverview({ fetchJson, now = new Date(), manualIds = null }) {
   // automate-yes-only R1, R3: the manual list's PYRITE-<id> cases leave every count; no list read = count every case, manualExcluded null
-  const o = await buildOverview({ fetchJson, now, project: 'Pyrite', runFilter: r => isLatestRunTitle(r.title), automatedIf: automationStatusAutomated, e2eOnly: true, exclude: manualIds })
-  return { ...o, manualExcluded: manualIds ? manualIds.size : null }
+  // R3: no list read = count every case (no exclusion at all), manualExcluded null; R6: with the list, the shared rule
+  if (!manualIds) return { ...(await buildOverview({ fetchJson, now, project: 'Pyrite', runFilter: r => isLatestRunTitle(r.title), automatedIf: automationStatusAutomated, e2eOnly: true })), manualExcluded: null, manualCases: [] }
+  return buildManualAware({ fetchJson, now, project: 'Pyrite', code: 'PYRITE', listed: manualIds, runFilter: r => isLatestRunTitle(r.title) })
 }
 
 // Spec e2e-only R1, R3, R6: Qase custom field 57 "IsE2E" (selectbox "1" Yes, "2" No); no entry or empty = unclassified.
@@ -352,6 +378,16 @@ export function latestRunUrl(project, id) {
 }
 
 /** automate-yes-only R1, R4: the Qase ids of the manual list's Pyrite rows (`PYRITE-<id>`); OLS rows name no Qase id. */
+/** automate-yes-only R6: the Pyrite list rows as a Map Qase id -> reason (has/size work like the Set of pyriteManualIds). */
+export function pyriteManualReasons(data) {
+  const out = new Map()
+  for (const c of (data && data.cases) || []) {
+    const m = /^PYRITE-(\d+)$/.exec(String(c.caseId || ''))
+    if (m) out.set(Number(m[1]), String(c.reason || ''))
+  }
+  return out
+}
+
 export function pyriteManualIds(data) {
   const out = new Set()
   for (const c of (data && data.cases) || []) {

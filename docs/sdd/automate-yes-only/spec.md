@@ -10,15 +10,33 @@ Owner 15 Dec 2026 (pluton-ai-agent chat): "ข้อไหนเป็น manual
 - R3 When `/api/manual-cases` cannot be read, the tab counts every case as before (fail open) and the build says so in its result
   (`manualExcluded: null`), so the board parity check (pluton-ai-agent board-coverage-parity) never compares a list it did not read.
 - R4 (replaced 16 Dec 2026) OLS rows of the list carry no Qase case id (codes such as `REC-003`), so the OLS tab cannot use the list.
-  It uses the Qase fact instead: an OLS case whose Automation Status (custom field 97) is Manual (`1`) is Automate = No and leaves
-  every count of the OLS tab (total, Automated, To be automated, passed / not passed, the six numbers), like R1 for Pyrite. The
-  result carries `manualExcluded` = the number of such cases. Field 97 is the one Manual fact in pluton-ai-agent
-  (ols-automate-to-100 A14). Source: owner 16 Dec 2026 (pluton-ai-agent chat) "แดชบอร์ดควรนับเฉพาะเคส Automate Yes แต่ spec ทำแค่แท็บ
-  Pyrite" / "แก้จ้า OLS ด้วยจ้า".
-- R5 The OLS "เคส Manual" section (R2) is unchanged: it shows the OLS rows of the manual list with their reasons.
+  It reads the Qase case instead. An OLS case is Automate = No only when both hold: Automation Status (custom field 97) is Manual
+  (`1`) and its description carries a reason line `Manual (<kind>): <reason>` (written by the ols-qa-automate Manual script, e.g.
+  Qase 557, 858, 964). Such a case leaves every count of the OLS tab (total, Automated, To be automated, passed / not passed, the six
+  numbers), like R1 for Pyrite; the result carries `manualExcluded` = their number. A field-97 Manual case with no reason line stays
+  counted as To be automated: ols-qa-e2e `scripts/lib/automation-sync.ts:25` writes Manual for every case that has no script yet, so
+  field 97 alone does not mean "cannot be automated" (measured 16 Dec 2026: 83 Manual, 13 with a reason line). Source: owner 16 Dec
+  2026 (pluton-ai-agent chat) "แดชบอร์ดควรนับเฉพาะเคส Automate Yes แต่ spec ทำแค่แท็บ Pyrite" / "แก้จ้า OLS ด้วยจ้า".
+- R5 (16 Dec 2026) The OLS tab shows the R4 cases as an open section under the numbers, built from the same Qase read (never a
+  second list): a heading that says these Manual cases are not counted in the numbers above, then one table with a header row that
+  stays pinned while the table scrolls, columns `ID` (link to `https://app.qase.io/case/OLS-<id>`, new tab), `ชื่อเคส`, `โมดูล`
+  (the case's Qase suite title; `—` when the suite read fails, which never fails the tab) and `เหตุผล` (the reason line in short
+  Thai: the text after `Manual (…):`, cut before ` · `, file references in brackets dropped). 25 rows a page by default; a page-size
+  choice of 25 / 50 / 75 / 100 and previous / next page buttons with "หน้า n / m". No R4 case = one line "ไม่มีเคส Manual".
+  Source: owner 16 Dec 2026 "ในแดชบอร์ดต้องมี section ตารางที่บอกว่าเคส manual ไม่ถูกนับรวมในสถิติข้างต้น ... พินหัวคอลัมน์ แสดง ID ที่กดลิงก์ไปใน
+  Qsse.io ได้ และชื่อเคส และโมดูล และเหตุผล แบบภาษาไทยนะ" and "ตาราง แสดง default = 25 รายการและมีเพจจิเนชั่นไป 50 75 100".
+
+- R6 (16 Dec 2026) One rule and one table for all three tabs, MA (Mica), OLS and Pyrite: R4 (field 97 Manual with a reason line
+  leaves every count) and R5 (the table, Qase link `https://app.qase.io/case/<CODE>-<id>` with the tab's Qase code MA / OLS /
+  PYRITE) apply to each tab the same way, from one shared function. On Pyrite a case listed under R1 also leaves the counts; its
+  reason is the case's own reason line when it has one, else the list's reason. R3 is unchanged for Pyrite: when the list cannot be
+  read, Pyrite counts every case and `manualExcluded` is null. The list-based "เคส Manual" `<details>` (R2) is replaced by the R5
+  table on every tab. Source: owner 16 Dec 2026 "ตารางและ logic ของ 3 tab ใช้เหมือนกันนะ ทั้ง Mica, OLS, Pyrite".
 
 ## Done when
 - Unit test: a Pyrite case on the list is out of total, waiting and the six numbers; with no list the counts are unchanged.
 - Live: the Pyrite tab total equals the Qase live case count minus the listed Pyrite cases.
-- (R4) Unit test: an OLS case with field 97 = Manual is out of total, waiting and the six numbers. Live: the OLS tab total equals the
-  Qase OLS case count minus its field 97 = Manual cases.
+- (R4) Unit test: an OLS field-97 Manual case with a reason line is out of total, waiting and the six numbers; one without a reason
+  line stays To be automated. Live: the OLS tab total equals the Qase OLS count minus the Manual cases with a reason line.
+- (R5) Unit test: the table renders ID links, the four Thai headers, 25 rows a page and the 25/50/75/100 choice. Live: the OLS tab
+  shows the section with the R4 cases.
