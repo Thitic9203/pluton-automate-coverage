@@ -120,3 +120,13 @@ test('automate-yes-only R5b: rows with the same reason sit together (reason, the
   const ids = [...mc.manualSection(rows).matchAll(/case\/OLS-(\d+)"/g)].map(m => Number(m[1]))
   assert.deepEqual(ids, [3, 5, 1, 9])
 })
+
+// automate-yes-only R5b (live 16 Dec 2026): the menu click re-renders the slot, so the clicked button is detached by the time the
+// document listener runs; "outside" must come from the event path captured at dispatch, never from slot.contains(target)
+test('automate-yes-only R5b: a click whose dispatch path holds the slot is inside, even after a re-render detached its target', async () => {
+  const mc = await import('../public/manual-cases-core.mjs')
+  const slot = { id: 'slot' }
+  assert.equal(mc.clickIsOutside([{ id: 'button' }, slot, { id: 'body' }], slot), false)
+  assert.equal(mc.clickIsOutside([{ id: 'other' }, { id: 'body' }], slot), true)
+  assert.equal(mc.clickIsOutside([], slot), true)
+})

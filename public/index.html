@@ -1568,7 +1568,8 @@ async function fillManualCases(d) {
     window.__mcOutside = true
     document.addEventListener('click', e => {
       const s = document.getElementById('manual-cases-slot')
-      if (s && !s.contains(e.target) && s.querySelector('[data-mc-menu][aria-expanded="true"]')) s.querySelector('[data-mc-menu]').click()
+      // R5b: the dispatch path, not s.contains(e.target): the menu's own click re-renders the slot and detaches its target
+      if (s && mc.clickIsOutside(e.composedPath(), s) && s.querySelector('[data-mc-menu][aria-expanded="true"]')) s.querySelector('[data-mc-menu]').click()
     })
   }
   draw()
