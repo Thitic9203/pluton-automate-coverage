@@ -156,8 +156,15 @@ const AUTOMATION_STATUS_FIELD = 97
 // script-prep-flow R8a, R17 (pluton-ai-agent): 97 is a multiselect — read it as a list; automated = any entry is 2 (OLS and Pyrite).
 export const automationStatusAutomated = c => (c.custom_fields || []).some(f => Number(f.id) === AUTOMATION_STATUS_FIELD && f.value != null &&
   (Array.isArray(f.value) ? f.value : String(f.value).split(',')).some(v => String(v).trim() === '2'))
-export function buildOlsOverview({ fetchJson, now = new Date() }) {
-  return buildOverview({ fetchJson, now, project: 'OLS', automatedIf: automationStatusAutomated, e2eOnly: true })
+// automate-yes-only R4 (owner 16 Dec 2026): field 97 Manual (`1`) = Automate No; same multiselect reading as automationStatusAutomated.
+export const automationStatusManual = c => (c.custom_fields || []).some(f => Number(f.id) === AUTOMATION_STATUS_FIELD && f.value != null &&
+  (Array.isArray(f.value) ? f.value : String(f.value).split(',')).some(v => String(v).trim() === '1'))
+export async function buildOlsOverview({ fetchJson, now = new Date() }) {
+  // automate-yes-only R4: the OLS tab counts Automate Yes only; a field-97 Manual case leaves every count
+  let manualExcluded = 0
+  const excludeIf = c => { const out = automationStatusManual(c); if (out) manualExcluded += 1; return out }
+  const o = await buildOverview({ fetchJson, now, project: 'OLS', automatedIf: automationStatusAutomated, e2eOnly: true, excludeIf })
+  return { ...o, manualExcluded }
 }
 
 /** Spec pyrite-tab-pluton R2: every case in Qase project Pyrite. */
@@ -183,7 +190,7 @@ export function e2eOf(c) { // exported for lib/e2e-tickets-core.mjs (e2e-only R1
 }
 
 // Spec live-qase-tabs R2–R4: each case takes its result from the newest completed run that lists it.
-async function buildOverview({ fetchJson: rawFetch, now, project, runFilter = null, automated = null, automatedIf = null, e2eOnly = false, exclude = null }) {
+async function buildOverview({ fetchJson: rawFetch, now, project, runFilter = null, automated = null, automatedIf = null, e2eOnly = false, exclude = null, excludeIf = null }) {
   const fetchJson = limited(rawFetch, MAX_IN_FLIGHT) // tab-load-5s R4: one in-flight cap for the whole tab load
   const [cases, allRuns] = await Promise.all([ // tab-load-5s R2
     fetchAll(fetchJson, `/case/${project}`),
@@ -194,7 +201,8 @@ async function buildOverview({ fetchJson: rawFetch, now, project, runFilter = nu
   const isAutomated = c => automatedSet ? automatedSet.has(c.id) : automatedIf ? automatedIf(c) : c.automation === AUTOMATED
 
   // ma-every-suite E1: every tab counts every case of its project; automate-yes-only R1: except the listed Automate = No cases
-  const own = exclude ? cases.filter(c => !exclude.has(Number(c.id))) : cases
+  // automate-yes-only R4: `excludeIf` (a case predicate) drops the OLS field-97 Manual cases the same way
+  const own = exclude || excludeIf ? cases.filter(c => !(exclude && exclude.has(Number(c.id))) && !(excludeIf && excludeIf(c))) : cases
   let e2e // OLS and Pyrite: the e2e block carries the six numbers; the status block counts every case (qase-latest-run L4, owner 4 Dec 2026)
   if (e2eOnly) {
     // script-prep-flow R17: six numbers over every case — all / Yes / No, each automated (field 97) vs not

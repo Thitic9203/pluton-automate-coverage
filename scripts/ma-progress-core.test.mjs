@@ -369,11 +369,13 @@ test('script-prep-flow R17: six numbers per project — all / Yes / No, each aut
 
 test('live-qase-tabs R3a: OLS reads "Automation Status" custom field 97, not the system automation field', async () => {
   const k = (id, auto, f97) => ({ id, suite_id: 9, automation: auto, custom_fields: [...(f97 === null ? [] : [{ id: 97, value: f97 }]), { id: 57, value: '1' }] })
-  const cases = [k(1, 0, '2'), k(2, 0, '2'), k(3, 2, '1'), k(4, 0, '2')]
+  const cases = [k(1, 0, '2'), k(2, 0, '2'), k(3, 2, '1'), k(4, 0, '2'), k(5, 2, null)]
   const runs = [run(5, '2026-11-27 10:00:00', [4])]
   const o = await core.buildOlsOverview({ fetchJson: ovMock({ cases, runs, results: { 5: [{ case_id: 4, status: 'passed' }] } }), now: NOW2 })
-  // 1, 2: field 97 Automated, no result -> not run; 3: system field says automated but field 97 Manual -> to be automated; 4: passed
+  // 1, 2: field 97 Automated, no result -> not run; 4: passed; 5: system field says automated but no field 97 -> to be automated;
+  // 3: field 97 Manual -> out of every count (automate-yes-only R4, 16 Dec 2026; before it, Manual counted as to be automated)
   assert.deepEqual([o.cases.passed, o.cases.notPassed, o.cases.waiting, o.breakdown.notRun], [1, 2, 1, 2])
+  assert.equal(o.cases.total, 4); assert.equal(o.manualExcluded, 1)
 })
 
 // ---- spec docs/sdd/e2e-only ----
@@ -443,4 +445,15 @@ test('automate-yes-only R1 R3: a listed Pyrite case is out of total, waiting and
   assert.equal(cut.cases.waiting, all.cases.waiting - 1)
   assert.equal(cut.e2e.six.all.not, all.e2e.six.all.not - 1)
   assert.equal(cut.manualExcluded, 1); assert.equal(all.manualExcluded, null)
+})
+
+// automate-yes-only R4 (owner 16 Dec 2026 "แก้จ้า OLS ด้วยจ้า"): an OLS case with field 97 = Manual (1) leaves every count of the OLS tab
+test('automate-yes-only R4: an OLS field-97 Manual case is out of total, waiting and the six numbers', async () => {
+  const cases = [f97(kase(1, 1, 0)), kase(2, 1, 0), f97(kase(3, 1, 0), '1'), f97(kase(4, 1, 0), '1')].map(yes)
+  const o = await core.buildOlsOverview({ fetchJson: ovMock({ cases, runs: [] }), now: NOW2 })
+  assert.equal(o.cases.total, 2)
+  assert.equal(o.manualExcluded, 2)
+  assert.equal(o.e2e.six.all.not, 1) // only case 2 is To be automated; the two Manual cases are not counted
+  const none = await core.buildOlsOverview({ fetchJson: ovMock({ cases: [f97(kase(1, 1, 0)), kase(2, 1, 0)].map(yes), runs: [] }), now: NOW2 })
+  assert.equal(none.cases.total, 2); assert.equal(none.manualExcluded, 0)
 })
