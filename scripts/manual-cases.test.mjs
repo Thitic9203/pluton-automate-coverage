@@ -167,10 +167,20 @@ test('dashboard-top-right-tickets R1: no Case progress card on any tab', async (
 test('dashboard-top-right-tickets R2 R3 R4: ticket card top-right in a two-column top that stacks at 1024px', async () => {
   const { readFileSync } = await import('node:fs')
   const src = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8')
-  assert.match(src, /<div class="ols-top\$\{extra \? ' ols-top-2' : ''\}">\s*<div class="ols-top-main">/)
+  assert.match(src, /<div class="ols-top\$\{extra \? ' ols-top-2' : ''\}">\s*<div class="ols-head">/)
   assert.match(src, /\$\{extra \? `<div class="ols-top-side">\$\{extra\}<\/div>` : ''\}/)
   assert.match(src, /\.ols-top-2\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+minmax\(0,\s*26rem\)/)
   assert.match(src, /\.ols-top\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s*;/) // R4: no ticket card = one full-width column
   assert.match(src, /@media \(max-width:1024px\)\{[^@]*\.ols-top-2\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\)/)
   assert.ok(!src.includes('class="${extra ? \'ols-row\''), 'old ols-row wrapper gone')
+})
+
+// dashboard-top-right-tickets R2 (owner 17 Dec 2026 "ให้มันสูงเท่ากันสิ"): the ticket card is as tall as the Automate overview card beside it
+test('dashboard-top-right-tickets R2: ticket card shares the overview row and stretches to its height', async () => {
+  const { readFileSync } = await import('node:fs')
+  const src = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8')
+  assert.match(src, /\.ols-top-2\s*\{\s*align-items:\s*stretch/)
+  assert.match(src, /\.ols-top-2 \.ols-head\s*\{\s*grid-column:\s*1 \/ -1/)
+  assert.match(src, /\.ols-top-side\s*\{\s*display:\s*flex/)
+  assert.match(src, /\.ols-top-side \.chart-card\s*\{\s*flex:\s*1/)
 })

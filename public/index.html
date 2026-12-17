@@ -355,8 +355,11 @@ body::-webkit-scrollbar { display: none; }
 .ols-break b { font-family:'JetBrains Mono',monospace; font-weight:500; color:var(--text); }
 .ols-top { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; align-items:start; }
 .ols-top-2 { grid-template-columns:minmax(0,1fr) minmax(0,26rem); }
-.ols-top-main, .ols-top-side { min-width:0; }
-.ols-top-side .chart-card { margin-bottom:14px; }
+.ols-top > * { min-width:0; }
+.ols-top-2 { align-items:stretch; }
+.ols-top-2 .ols-head { grid-column:1 / -1; }
+.ols-top-side { display:flex; }
+.ols-top-side .chart-card { flex:1; margin-bottom:14px; }
 .ols-bar { display:flex; height:14px; border-radius:99px; overflow:hidden; background:var(--border); }
 .ols-bar span { display:block; height:100%; }
 .ols-seg-pass { background:var(--green-v); } .ols-seg-fail { background:var(--amber-v); } .ols-seg-wait { background:var(--seg-wait); }
@@ -1481,14 +1484,12 @@ function paintLive(tab, d, refresh, animate) {
   const pl = (v, p) => v > 0 && p === 0 ? '&lt;0.1%' : `${p}%`
   content.innerHTML = `
     <div class="ols-top${extra ? ' ols-top-2' : ''}">
-     <div class="ols-top-main">
     <div class="ols-head">
       <h2>${tab.title}</h2>
       <span class="ols-scope">${tab.scope}</span>${tab.latest ? `
       <div class="latest-run-slot" id="latest-run-slot" data-latest-slot>${latestRunHead(tab)}</div>` : ''}
     </div>
     ${tab.e2e ? overviewCard(d.e2e, tab, d.run, fmt) : ''}
-     </div>
      ${extra ? `<div class="ols-top-side">${extra}</div>` : ''}
     </div>
     <div class="ols-cards">
