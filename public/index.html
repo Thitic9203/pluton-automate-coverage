@@ -355,8 +355,11 @@ body::-webkit-scrollbar { display: none; }
 .ols-break b { font-family:'JetBrains Mono',monospace; font-weight:500; color:var(--text); }
 .ols-top { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; align-items:start; }
 .ols-top-2 { grid-template-columns:minmax(0,1fr) minmax(0,26rem); }
-.ols-top-main, .ols-top-side { min-width:0; }
-.ols-top-side .chart-card { margin-bottom:14px; }
+.ols-top > * { min-width:0; }
+.ols-top-2 { align-items:stretch; }
+.ols-top-2 .ols-head { grid-column:1 / -1; }
+.ols-top-side { display:flex; }
+.ols-top-side .chart-card { flex:1; margin-bottom:14px; }
 .ols-bar { display:flex; height:14px; border-radius:99px; overflow:hidden; background:var(--border); }
 .ols-bar span { display:block; height:100%; }
 .ols-seg-pass { background:var(--green-v); } .ols-seg-fail { background:var(--amber-v); } .ols-seg-wait { background:var(--seg-wait); }
@@ -1383,11 +1386,11 @@ function setLivePill(measuredAt, sub) {
 function renderMa() { return renderLive(LIVE_TABS.ma) }
 // tab-load-5s R5: the ticket card loads beside the Qase numbers; the cached paint never waits for it
 function renderOls() {
-  const card = olsTicketsCard().then(h => { olsTicketsHtml = h }) // R16: re-read on every open of the tab
+  const card = olsTicketsCard().then(h => { olsTicketsHtml = h; fillTicketsSlot('ols', h) }) // R16: re-read on every open; R2c: fills in place
   return renderLive(LIVE_TABS.ols, card)
 }
 function renderPyrite() {
-  const card = pyriteTicketsCard().then(h => { pyriteTicketsHtml = h }) // pyrite-tab-pluton R4: live on every open
+  const card = pyriteTicketsCard().then(h => { pyriteTicketsHtml = h; fillTicketsSlot('pyrite', h) }) // pyrite-tab-pluton R4: live on every open; R2c: fills in place
   return renderLive(LIVE_TABS.pyrite, card)
 }
 async function renderLive(tab, card = null) {
@@ -1397,7 +1400,9 @@ async function renderLive(tab, card = null) {
   if (tab.latest) latestRun[tab.view] = { seq, status: 'loading' }
   const cached = readLiveCache(tab)
   if (cached) paintLive(tab, cached, 'updating', true)
-  else content.innerHTML = `<div class="loading"><div class="spinner"></div> Loading Qase ${tab.project}…</div>` // R27
+  else content.innerHTML = (tab.view === 'ols' || tab.view === 'pyrite') // R27; dashboard-top-right-tickets R2b: the slot is there from the first paint
+    ? `<div class="ols-top ols-top-2"><div class="ols-head"><h2>${tab.title}</h2><span class="ols-scope">${tab.scope}</span></div><div class="loading"><div class="spinner"></div> Loading Qase ${tab.project}…</div><div class="ols-top-side" id="tickets-slot" data-tickets-slot>${ticketsSlotHtml(tab.view)}</div></div>`
+    : `<div class="loading"><div class="spinner"></div> Loading Qase ${tab.project}…</div>`
   setLivePill(cached && cached.measuredAt, 'Updating from Qase…')
   let d
   try {
@@ -1447,27 +1452,45 @@ function ticketsShell(automatedFilter, allFilter) {
 }
 const ticketsValid = t => t && [t.done, t.withAutomatedCase, t.percent, t.unclassified, t.doneInScope].every(Number.isFinite)
   && t.withAutomatedCase <= t.done && t.done + t.unclassified <= t.doneInScope && typeof t.measuredAt === 'string'
-async function ticketsCard(url, automatedFilter, allFilter) {
-  const shell = ticketsShell(automatedFilter, allFilter)
+// dashboard-top-right-tickets R2b R2c: the card is in the first paint (page memory, else the figure saved from the last visit, else a
+// placeholder of the same shape) and is filled in place the moment its own fetch answers.
+const TICKETS_CACHE = { ols: 'pluton-ols-tickets-six', pyrite: 'pluton-pyrite-tickets-six' }
+const TICKETS_FILTERS = { ols: [23932, 23931], pyrite: [24026, 24025] }
+const ticketsBody = t => `
+        <div class="ols-big">${t.percent}%</div>
+        <div class="card-sub">${t.withAutomatedCase} of ${t.done} tickets</div>
+        <div class="card-sub">updated automatically, measured ${escapeHtml(formatBkkTime(new Date(t.measuredAt)))}</div>
+        <div class="card-sub">Counts every Done ticket in the Jira scope (${t.doneInScope}); a ticket counts as automated when at least one linked case is automated, any case type (E2E or not). The automated-case filter holds exactly the tickets counted as automated.</div>`
+function ticketsSlotHtml(view) {
+  const mem = view === 'ols' ? olsTicketsHtml : pyriteTicketsHtml
+  if (mem) return mem
+  const shell = ticketsShell(...TICKETS_FILTERS[view])
+  try { const t = JSON.parse(localStorage.getItem(TICKETS_CACHE[view]) || 'null'); if (ticketsValid(t)) return shell(ticketsBody(t)) } catch {}
+  return shell('<div class="ols-big">…</div><div class="card-sub">Reading Jira…</div>')
+}
+function fillTicketsSlot(view, html) {
+  if (activeView !== view) return
+  const el = document.getElementById('tickets-slot')
+  if (el) el.innerHTML = html
+}
+async function ticketsCard(url, view) {
+  const shell = ticketsShell(...TICKETS_FILTERS[view])
   try {
     // card-fetch-timeout R1 (pluton-ai-agent board-coverage-parity R6b.6): a card that never answers must not hold the live paint
     const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(TICKETS_TIMEOUT_MS) })
     const t = await Promise.resolve().then(() => res.json()).catch(() => null)
     if (!res.ok) throw new Error((t && t.errorMessage) || 'HTTP ' + res.status)
     if (!ticketsValid(t)) throw new Error('unexpected shape') // R17: no number
-    return shell(`
-        <div class="ols-big">${t.percent}%</div>
-        <div class="card-sub">${t.withAutomatedCase} of ${t.done} tickets</div>
-        <div class="card-sub">updated automatically, measured ${escapeHtml(formatBkkTime(new Date(t.measuredAt)))}</div>
-        <div class="card-sub">Counts every Done ticket in the Jira scope (${t.doneInScope}); a ticket counts as automated when at least one linked case is automated, any case type (E2E or not). The automated-case filter holds exactly the tickets counted as automated.</div>`)
+    try { localStorage.setItem(TICKETS_CACHE[view], JSON.stringify(t)) } catch {} // R2c: kept for the next open
+    return shell(ticketsBody(t))
   } catch (e) {
     return shell(`<div class="card-sub">Ticket figure not available (${escapeHtml(e.message)}).</div>`)
   }
 }
 // pyrite-tab-pluton R4–R6 + automate-all-wording W7: filter 24026 kept equal to the numerator by the Function
-const pyriteTicketsCard = () => ticketsCard('/api/pyrite-tickets', 24026, 24025)
+const pyriteTicketsCard = () => ticketsCard('/api/pyrite-tickets', 'pyrite')
 // automate-all-wording W7: filter 23932 kept equal to the numerator by the Function; 23931 stays with the ols-qa-automate publisher
-const olsTicketsCard = () => ticketsCard('/api/ols-tickets', 23932, 23931)
+const olsTicketsCard = () => ticketsCard('/api/ols-tickets', 'ols')
 // refresh: 'updating' | 'failed: …' | null (live numbers). animate once per render: the cached paint, or the live one when there was no cache.
 function paintLive(tab, d, refresh, animate) {
   const content = document.getElementById('content')
@@ -1475,21 +1498,19 @@ function paintLive(tab, d, refresh, animate) {
   const n = v => `<span data-count="${v}">${v}</span>`
   const fmt = iso => iso ? escapeHtml(formatBkkTime(new Date(String(iso).replace(' ', 'T') + (/[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? '' : 'Z')))) : '—'
   const r = d.run
-  const extra = tab.view === 'ols' ? (olsTicketsHtml || '') : tab.view === 'pyrite' ? (pyriteTicketsHtml || '') : ''
+  const extra = tab.view === 'ols' || tab.view === 'pyrite' ? ticketsSlotHtml(tab.view) : '' // R2b: never empty on OLS / Pyrite
   // live-qase-tabs R11: widths follow counts; any non-zero status stays visible; tiny shares read <0.1%
   const seg = (cls, v) => v > 0 ? `<span class="${cls}" style="flex:${v} 1 0;min-width:6px"></span>` : ''
   const pl = (v, p) => v > 0 && p === 0 ? '&lt;0.1%' : `${p}%`
   content.innerHTML = `
     <div class="ols-top${extra ? ' ols-top-2' : ''}">
-     <div class="ols-top-main">
     <div class="ols-head">
       <h2>${tab.title}</h2>
       <span class="ols-scope">${tab.scope}</span>${tab.latest ? `
       <div class="latest-run-slot" id="latest-run-slot" data-latest-slot>${latestRunHead(tab)}</div>` : ''}
     </div>
     ${tab.e2e ? overviewCard(d.e2e, tab, d.run, fmt) : ''}
-     </div>
-     ${extra ? `<div class="ols-top-side">${extra}</div>` : ''}
+     ${extra ? `<div class="ols-top-side" id="tickets-slot" data-tickets-slot>${extra}</div>` : ''}
     </div>
     <div class="ols-cards">
       <div class="card">
