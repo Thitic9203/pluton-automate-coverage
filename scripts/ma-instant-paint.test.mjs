@@ -362,3 +362,52 @@ test('card-fetch-timeout R1: a never-answering ticket card still lets the live O
   assert.match(content.innerHTML, /Ticket figure not available/)
   assert.equal(els['live-sub'].textContent, 'Refreshes each time you open this tab')
 })
+
+// dashboard-top-right-tickets R2b R2c (owner 17 Dec 2026): the ticket card is in the first paint and fills in place
+const TK_OLS = 'pluton-ols-tickets-six'
+const tkFig = { measuredAt: '2026-12-17T04:00:00.000Z', done: 120, withAutomatedCase: 30, percent: 25, unclassified: 0, doneInScope: 684 }
+const olsLive = () => e2e({ ...sample(4, '2026-10-28T11:00:00.000Z'), project: 'OLS' })
+const never = () => new Promise(() => {})
+test('dashboard-top-right-tickets R2b: the paint from saved Qase numbers already carries the card saved from the last visit', async () => {
+  const { api, content, store } = load({ view: 'ols', key: OLS_KEY, stored: olsLive(), live: never, fetchImpl: never })
+  store.set(TK_OLS, JSON.stringify(tkFig))
+  api.renderOls()
+  await new Promise(r => setTimeout(r, 0))
+  assert.match(content.innerHTML, /data-tickets-slot[^>]*>[\s\S]*<h3>Done tickets with an automated case<\/h3>[\s\S]*30 of 120 tickets/)
+})
+test('dashboard-top-right-tickets R2b: no saved figure -> a placeholder card of the same shape, never an empty cell', async () => {
+  const { api, content } = load({ view: 'ols', key: OLS_KEY, stored: olsLive(), live: never, fetchImpl: never })
+  api.renderOls()
+  await new Promise(r => setTimeout(r, 0))
+  assert.match(content.innerHTML, /data-tickets-slot[^>]*>[\s\S]*<h3>Done tickets with an automated case<\/h3>[\s\S]*Reading Jira/)
+  assert.match(content.innerHTML, /ols-top ols-top-2/)
+})
+test('dashboard-top-right-tickets R2b: the first paint with no saved Qase numbers also has the slot (and still says Loading Qase)', async () => {
+  const { api, content } = load({ view: 'ols', key: OLS_KEY, stored: null, live: never, fetchImpl: never })
+  api.renderOls()
+  await new Promise(r => setTimeout(r, 0))
+  assert.match(content.innerHTML, /Loading Qase OLS/)
+  assert.match(content.innerHTML, /data-tickets-slot[^>]*>[\s\S]*<h3>Done tickets with an automated case<\/h3>/)
+})
+test('dashboard-top-right-tickets R2c: the slot fills in place when the card answers, before the Qase read ends, and the figure is saved', async () => {
+  const fetchImpl = async u => u === '/api/ols-tickets' ? { ok: true, json: async () => tkFig } : never()
+  const { api, content, els, store } = load({ view: 'ols', key: OLS_KEY, stored: olsLive(), live: never, fetchImpl })
+  api.renderOls()
+  await new Promise(r => setTimeout(r, 0)); await new Promise(r => setTimeout(r, 0))
+  assert.match(els['tickets-slot'].innerHTML, /30 of 120 tickets/)
+  assert.equal(JSON.parse(store.get(TK_OLS)).done, 120)
+})
+test('dashboard-top-right-tickets R2c: a failed card says so in the slot and saves nothing', async () => {
+  const fetchImpl = async u => u === '/api/ols-tickets' ? { ok: false, status: 500, json: async () => ({ errorMessage: 'boom' }) } : never()
+  const { api, els, store } = load({ view: 'ols', key: OLS_KEY, stored: olsLive(), live: never, fetchImpl })
+  api.renderOls()
+  await new Promise(r => setTimeout(r, 0)); await new Promise(r => setTimeout(r, 0))
+  assert.match(els['tickets-slot'].innerHTML, /Ticket figure not available \(boom\)/)
+  assert.equal(store.get(TK_OLS), undefined)
+})
+test('dashboard-top-right-tickets R4: the MICA tab has no slot at all', async () => {
+  const { api, content } = load({ stored: sample(5, '2026-10-28T10:00:00.000Z'), live: never })
+  api.renderMa()
+  await new Promise(r => setTimeout(r, 0))
+  assert.doesNotMatch(content.innerHTML, /data-tickets-slot/)
+})

@@ -168,7 +168,7 @@ test('dashboard-top-right-tickets R2 R3 R4: ticket card top-right in a two-colum
   const { readFileSync } = await import('node:fs')
   const src = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8')
   assert.match(src, /<div class="ols-top\$\{extra \? ' ols-top-2' : ''\}">\s*<div class="ols-head">/)
-  assert.match(src, /\$\{extra \? `<div class="ols-top-side">\$\{extra\}<\/div>` : ''\}/)
+  assert.match(src, /\$\{extra \? `<div class="ols-top-side" id="tickets-slot" data-tickets-slot>\$\{extra\}<\/div>` : ''\}/)
   assert.match(src, /\.ols-top-2\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+minmax\(0,\s*26rem\)/)
   assert.match(src, /\.ols-top\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s*;/) // R4: no ticket card = one full-width column
   assert.match(src, /@media \(max-width:1024px\)\{[^@]*\.ols-top-2\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\)/)
