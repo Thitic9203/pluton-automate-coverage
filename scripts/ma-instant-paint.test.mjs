@@ -150,29 +150,26 @@ test('live R10: a failed update says so in the pill and keeps the last date', as
   assert.equal(els['live-sub'].textContent, 'Update failed — showing the last numbers')
 })
 
-test('live R11: a tiny non-zero status still shows its colour and reads <0.1%', async () => {
+// dashboard-top-right-tickets R1 (owner 17 Dec 2026): the Case progress bar is gone; the status cards carry the numbers
+test('live R11: a tiny non-zero status still reads <0.1% in its card (no bar any more)', async () => {
   const d = { measuredAt: '2026-10-28T13:00:00.000Z', project: 'MA', runsUsed: 1,
     cases: { total: 2011, passed: 586, notPassed: 1, waiting: 1424, passedPercent: 29.1, notPassedPercent: 0, waitingPercent: 70.8 },
     breakdown: { failed: 1, skipped: 0, notRun: 0, other: {} }, types: null, typesError: 'x', run: null }
   const { api, content } = load({ stored: null, live: async () => d })
   await api.renderMa()
-  const fail = content.innerHTML.match(/<span class="ols-seg-fail"[^>]*>/)
-  assert.ok(fail, 'not-passed segment rendered')
-  assert.match(fail[0], /flex:1 1 0/)
-  assert.match(fail[0], /min-width:6px/)
+  assert.doesNotMatch(content.innerHTML, /ols-seg-/)
   assert.match(content.innerHTML, /<span class="ols-pct">&lt;0\.1%<\/span>|<span class="ols-pct"><0\.1%<\/span>/)
   assert.doesNotMatch(content.innerHTML, /amber">[^]*?<span class="ols-pct">0%</)
 })
 
-test('live R11: a zero status has no bar segment', async () => {
+test('live R11: no Case progress bar segments on any tab (dashboard-top-right-tickets R1)', async () => {
   const d = { measuredAt: '2026-10-28T13:00:00.000Z', project: 'MA', runsUsed: 1,
     cases: { total: 10, passed: 10, notPassed: 0, waiting: 0, passedPercent: 100, notPassedPercent: 0, waitingPercent: 0 },
     breakdown: { failed: 0, skipped: 0, notRun: 0, other: {} }, types: null, typesError: 'x', run: null }
   const { api, content } = load({ stored: null, live: async () => d })
   await api.renderMa()
-  assert.doesNotMatch(content.innerHTML, /<span class="ols-seg-fail"/)
-  assert.doesNotMatch(content.innerHTML, /<span class="ols-seg-wait"/)
-  assert.match(content.innerHTML, /<span class="ols-seg-pass" style="flex:10 1 0;min-width:6px">/)
+  assert.doesNotMatch(content.innerHTML, /ols-seg-/)
+  assert.doesNotMatch(content.innerHTML, /Case progress/)
 })
 
 test('live R6: notes name the newest run and how many completed runs were used, even when one', async () => {
@@ -214,7 +211,8 @@ test('live R19: wording, legend shares, zero sub-statuses hidden', async () => {
   assert.match(h, /not run \(script ready\) <b>80<\/b>/)
   assert.match(h, /failed <b>61<\/b>/); assert.match(h, /blocked <b>58<\/b>/)
   assert.doesNotMatch(h, /flaky/); assert.doesNotMatch(h, /skipped <b>0<\/b>/)
-  assert.match(h, /Passed \(36\.8%\)/); assert.match(h, /Not passed \(31\.1%\)/); assert.match(h, /To be automated \(32\.1%\)/)
+  assert.doesNotMatch(h, /Case progress/) // dashboard-top-right-tickets R1
+  assert.match(h, /<span class="ols-pct">36\.8%<\/span>/); assert.match(h, /<span class="ols-pct">31\.1%<\/span>/); assert.match(h, /<span class="ols-pct">32\.1%<\/span>/)
 })
 test('live R19: MA scope wording', async () => {
   const { api, content } = load({ stored: null, live: async () => sample(5, '2026-10-28T11:00:00.000Z') })

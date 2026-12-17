@@ -142,3 +142,35 @@ test('automate-yes-only R5c: Manual table controls stay 44px on screen under the
   }
   assert.match(html.match(/\.mcx-nav button \{[^}]*\}/)[0], /min-width:\s*calc\(44px \/ var\(--ui-scale\)\)/)
 })
+
+// automate-yes-only R5d (owner 17 Dec 2026 "บอกจำนวนสุทธิไว้ที่ขวามือเช่น 18 Cases"): net count at the right of the title row
+test('automate-yes-only R5d: Manual table count reads "<n> Cases" at the right end of the title row', async () => {
+  const mc = await import('../public/manual-cases-core.mjs')
+  const mk = n => Array.from({ length: n }, (_, i) => ({ id: i + 1, code: 'OLS', title: `เคส ${i + 1}`, module: 'โมดูล', reason: 'เหตุผล' }))
+  assert.match(mc.manualSection(mk(18)), /<h3 class="mcx-title">Manual Test Cases Excluded from Automation Coverage <b class="mc-count">18 Cases<\/b><\/h3>/)
+  assert.match(mc.manualSection(mk(1)), /<b class="mc-count">1 Case<\/b>/)
+  assert.match(mc.manualSection([]), /<b class="mc-count">0 Cases<\/b>/)
+})
+test('automate-yes-only R5d: the count is pushed to the right and never wraps (CSS)', async () => {
+  const { readFileSync } = await import('node:fs')
+  const css = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8')
+  assert.match(css, /\.mcx-title \.mc-count\s*\{[^}]*margin-left:\s*auto[^}]*white-space:\s*nowrap/)
+})
+
+// dashboard-top-right-tickets R1-R4 (owner 17 Dec 2026 "แดงตัดทิ้ง ม่วงย้ายไปมุมขวาบนของหน้า", Pyrite too, Mica only the red cut)
+test('dashboard-top-right-tickets R1: no Case progress card on any tab', async () => {
+  const { readFileSync } = await import('node:fs')
+  const src = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8')
+  assert.ok(!src.includes('<h3>Case progress</h3>'), 'Case progress card removed')
+  assert.ok(!src.includes('class="ols-legend"'), 'its legend removed')
+})
+test('dashboard-top-right-tickets R2 R3 R4: ticket card top-right in a two-column top that stacks at 1024px', async () => {
+  const { readFileSync } = await import('node:fs')
+  const src = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8')
+  assert.match(src, /<div class="ols-top\$\{extra \? ' ols-top-2' : ''\}">\s*<div class="ols-top-main">/)
+  assert.match(src, /\$\{extra \? `<div class="ols-top-side">\$\{extra\}<\/div>` : ''\}/)
+  assert.match(src, /\.ols-top-2\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+minmax\(0,\s*26rem\)/)
+  assert.match(src, /\.ols-top\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s*;/) // R4: no ticket card = one full-width column
+  assert.match(src, /@media \(max-width:1024px\)\{[^@]*\.ols-top-2\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\)/)
+  assert.ok(!src.includes('class="${extra ? \'ols-row\''), 'old ols-row wrapper gone')
+})

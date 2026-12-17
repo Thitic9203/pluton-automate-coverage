@@ -28,7 +28,7 @@ export const MANUAL_PAGE_SIZES = [25, 50, 75, 100]
 const byReason = (a, b) => String(a.reason).localeCompare(String(b.reason), 'th') || Number(a.id) - Number(b.id)
 export function manualSection(rows, { page = 1, size = 25, open = false } = {}) {
   const list = (Array.isArray(rows) ? rows : []).slice().sort(byReason)
-  const head = '<h3 class="mcx-title">Manual Test Cases Excluded from Automation Coverage <b class="mc-count">' + list.length + '</b></h3>' +
+  const head = '<h3 class="mcx-title">Manual Test Cases Excluded from Automation Coverage <b class="mc-count">' + list.length + (list.length === 1 ? ' Case' : ' Cases') + '</b></h3>' +
     '<p class="mcx-note">These cases cannot be automated or cannot run on the DEV environment, so they are not counted in the figures above.</p>'
   if (!list.length) return '<section class="chart-card mc-card mcx" data-manual-table>' + head + '<p class="mc-empty">No manual test cases.</p></section>'
   const sz = MANUAL_PAGE_SIZES.includes(Number(size)) ? Number(size) : 25

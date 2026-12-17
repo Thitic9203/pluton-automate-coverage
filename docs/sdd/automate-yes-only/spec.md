@@ -55,3 +55,8 @@ Owner 15 Dec 2026 (pluton-ai-agent chat): "ข้อไหนเป็น manual
   line stays To be automated. Live: the OLS tab total equals the Qase OLS count minus the Manual cases with a reason line.
 - (R5) Unit test: the table renders ID links, the four Thai headers, 25 rows a page and the 25/50/75/100 choice. Live: the OLS tab
   shows the section with the R4 cases.
+
+- R5d (17 Dec 2026) The Manual table's net count sits at the right-hand end of the title row as "<n> Cases" ("1 Case" for one, "0 Cases"
+  for none), in the same monospace as before, never wrapped and never overlapping the title; the title keeps the left and wraps
+  on its own when the row is narrow. The count is the number of rows the table lists (the same `list.length` as R5). Source: owner
+  17 Dec 2026 (pluton-ai-agent chat), screenshot of the OLS tab where "18" overlapped the cut title: "บอกจำนวนสุทธิไว้ที่ขวามือเช่น 18 Cases".
