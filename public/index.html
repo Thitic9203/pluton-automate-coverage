@@ -353,7 +353,10 @@ body::-webkit-scrollbar { display: none; }
 .card-value.muted { color: var(--muted); }
 .ols-break { display:grid; grid-template-columns:repeat(4, auto); justify-content:start; gap:2px 12px; margin-top:8px; font-size:11px; color:var(--muted); }
 .ols-break b { font-family:'JetBrains Mono',monospace; font-weight:500; color:var(--text); }
-.ols-row { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); gap:10px; margin-bottom:14px; }
+.ols-top { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; align-items:start; }
+.ols-top-2 { grid-template-columns:minmax(0,1fr) minmax(0,26rem); }
+.ols-top-main, .ols-top-side { min-width:0; }
+.ols-top-side .chart-card { margin-bottom:14px; }
 .ols-bar { display:flex; height:14px; border-radius:99px; overflow:hidden; background:var(--border); }
 .ols-bar span { display:block; height:100%; }
 .ols-seg-pass { background:var(--green-v); } .ols-seg-fail { background:var(--amber-v); } .ols-seg-wait { background:var(--seg-wait); }
@@ -401,6 +404,7 @@ body::-webkit-scrollbar { display: none; }
 .mc-table th { font-size:12px; color:var(--muted); font-weight:600; }
 .mc-id { font-family:'JetBrains Mono',monospace; white-space:nowrap; }
 .mcx-title { display:flex; align-items:center; gap:10px; margin:0; font-size:15px; font-weight:600; color:var(--text); }
+.mcx-title .mc-count { margin-left:auto; white-space:nowrap; flex:none; }
 .mcx-note { margin:6px 0 0; font-size:13px; color:var(--muted); }
 .mcx-scroll { max-height:70vh; overflow:auto; }
 .mcx-scroll thead th { position:sticky; top:0; z-index:1; background:var(--card); box-shadow:inset 0 -1px 0 var(--border); }
@@ -436,7 +440,7 @@ body::-webkit-scrollbar { display: none; }
 .ols-types-head span:not(:first-child) { font-family:inherit; }
 .ols-types-total > span { font-weight:600; border-bottom:none; border-top:1px solid var(--text); }
 .ols-types-row .ols-t-pass { color:var(--green); } .ols-types-row .ols-t-fail { color:var(--amber); }
-@media (max-width:1024px){ .ols-cards { grid-template-columns:repeat(2, minmax(0,1fr)); } .ols-row { grid-template-columns:minmax(0,1fr); } }
+@media (max-width:1024px){ .ols-cards { grid-template-columns:repeat(2, minmax(0,1fr)); } .ols-top-2 { grid-template-columns:minmax(0,1fr); } }
 @media (max-width:430px){ .ols-cards { grid-template-columns:minmax(0,1fr); } .ols-legend { grid-template-columns:minmax(0,1fr); } .ols-note dl { grid-template-columns:minmax(0,1fr); } .ols-types-grid { grid-template-columns:minmax(0,1fr) repeat(4, max-content); column-gap:10px; } .ols-types-grid.ols-types-5 { grid-template-columns:minmax(60px,1fr) repeat(5, minmax(min-content, max-content)); column-gap:6px; } .ols-types-grid.ols-types-5 span { font-size:11px; } .ols-types-grid.ols-types-5 .ols-types-head span { white-space:normal; letter-spacing:0; font-size:9px; line-height:1.25; align-self:end; } .ols-types-grid.ols-types-5 .ols-types-row span:not(:first-child) { overflow-wrap:normal; white-space:nowrap; } }
 
 /* ── OLS case table (spec docs/sdd/ols-tab R16–R18) ── */
@@ -1476,12 +1480,17 @@ function paintLive(tab, d, refresh, animate) {
   const seg = (cls, v) => v > 0 ? `<span class="${cls}" style="flex:${v} 1 0;min-width:6px"></span>` : ''
   const pl = (v, p) => v > 0 && p === 0 ? '&lt;0.1%' : `${p}%`
   content.innerHTML = `
+    <div class="ols-top${extra ? ' ols-top-2' : ''}">
+     <div class="ols-top-main">
     <div class="ols-head">
       <h2>${tab.title}</h2>
       <span class="ols-scope">${tab.scope}</span>${tab.latest ? `
       <div class="latest-run-slot" id="latest-run-slot" data-latest-slot>${latestRunHead(tab)}</div>` : ''}
     </div>
     ${tab.e2e ? overviewCard(d.e2e, tab, d.run, fmt) : ''}
+     </div>
+     ${extra ? `<div class="ols-top-side">${extra}</div>` : ''}
+    </div>
     <div class="ols-cards">
       <div class="card">
         <div class="card-label">Total cases</div>
@@ -1506,20 +1515,6 @@ function paintLive(tab, d, refresh, animate) {
     </div>
     ${tab.e2e ? e2eCard(d.e2e) : ''}
     <div id="manual-cases-slot" data-manual-slot></div>
-    <div class="${extra ? 'ols-row' : ''}">
-      <div class="chart-card">
-        <h3>Case progress</h3>
-        <div class="ols-bar" role="img" aria-label="Passed ${c.passedPercent}%, not passed ${c.notPassedPercent}%, to be automated ${c.waitingPercent}%">
-          ${seg('ols-seg-pass', c.passed)}${seg('ols-seg-fail', c.notPassed)}${seg('ols-seg-wait', c.waiting)}
-        </div>
-        <div class="ols-legend">
-          <span><i class="ols-seg-pass"></i>Passed (${pl(c.passed, c.passedPercent)})</span>
-          <span><i class="ols-seg-fail"></i>Not passed (${pl(c.notPassed, c.notPassedPercent)})</span>
-          <span><i class="ols-seg-wait"></i>To be automated (${pl(c.waiting, c.waitingPercent)})</span>
-        </div>
-      </div>
-      ${extra}
-    </div>
     <div class="chart-card ols-note">
       <dl>
         <dt>Measured</dt><dd>${escapeHtml(formatBkkTime(new Date(d.measuredAt)))}${refresh === 'updating' ? ' <span class="ols-scope ma-refresh">· updating from Qase…</span>' : refresh ? ` <span class="ols-scope ma-refresh">· update ${escapeHtml(refresh)} — showing the last numbers</span>` : ''}</dd>
