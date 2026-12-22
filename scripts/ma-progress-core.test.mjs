@@ -84,7 +84,16 @@ function ovMock({ cases, runs = [], results = {} }) {
     if (url.pathname.startsWith('/suite/')) return page(OV_SUITES, url)
     if (url.pathname.startsWith('/case/')) return page(cases, url)
     if (url.pathname.startsWith('/run/')) return page(runs, url)
-    if (url.pathname.startsWith('/result/')) return page(results[url.searchParams.get('run')] || [], url)
+    if (url.pathname.startsWith('/result/')) {
+      // pyrite-latest-any-run P2: no `run` filter = Qase's project-wide result list, oldest first, each result carrying its run_id
+      if (!url.searchParams.has('run')) {
+        const endOf = (rid, r) => r.end_time ?? (runs.find(x => String(x.id) === String(rid)) || {}).end_time ?? null
+        const flat = Object.entries(results).flatMap(([rid, rs]) => rs.map(r => ({ run_id: Number(rid), ...r, end_time: endOf(rid, r) })))
+        flat.sort((a, b) => String(a.end_time || '').localeCompare(String(b.end_time || '')))
+        return page(flat, url)
+      }
+      return page(results[url.searchParams.get('run')] || [], url)
+    }
     throw new Error('unexpected ' + path)
   }
 }
@@ -318,7 +327,7 @@ test('tab-load-5s R3/R4: planned run results load concurrently (max 8 in flight)
 
 // ── spec docs/sdd/pyrite-automation-only ──
 // qase-latest-run-link K7 (pluton-ai-agent qase-latest-run L12) replaces the "Pyrite Automate ·" run filter of R3/R4
-test('qase-latest-run L12 + script-prep-flow R17: only the "Latest E2E Automation Testing" run counts; field-97 case with no result = not run; others = to be automated', async () => {
+test('pyrite-latest-any-run P1 (replaces qase-latest-run L12) + script-prep-flow R17: every run counts, each case from its newest result; field-97 case with no result = not run; others = to be automated', async () => {
   const cases = [f97(kase(1, 1, 0)), f97(kase(2, 1, 0)), kase(3, 1, 0), { ...kase(4, 1, 0), automation: 2 }].map(yes) // case 4: system automation=2 only, no field 97
   const runs = [
     run(10, '2026-11-20 10:00:00', [1, 3], 'PYR-779 manual retest'),
@@ -331,11 +340,13 @@ test('qase-latest-run L12 + script-prep-flow R17: only the "Latest E2E Automatio
   const resultCalls = []
   const base = ovMock({ cases, runs, results })
   const o = await core.buildPyriteOverview({ fetchJson: p => { if (p.startsWith('/result/')) resultCalls.push(p); return base(p) }, now: NOW2 })
-  // case 1 passed (automated run), case 2 field 97 Automated but not run, case 3 only manual -> to be automated, case 4 system automation=2 ignored
-  assert.deepEqual([o.cases.passed, o.cases.notPassed, o.cases.waiting], [1, 1, 2])
+  // case 1: newest result over all runs = run 13 (29 Nov 10:00, failed) -> not passed; case 2 field 97 Automated but no result anywhere -> not run;
+  // case 3 only manual -> to be automated; case 4 system automation=2 ignored
+  assert.deepEqual([o.cases.passed, o.cases.notPassed, o.cases.waiting], [0, 2, 2])
+  assert.equal(o.breakdown.failed, 1)
   assert.equal(o.breakdown.notRun, 1)
-  assert.equal(o.run.title, 'Latest E2E Automation Testing')
-  assert.ok(resultCalls.every(p => /run=11/.test(p)), resultCalls.join(' '))
+  assert.equal(o.run.title, 'Latest E2E Automation Testing (copy)')
+  assert.ok(resultCalls.every(p => /^\/result\/Pyrite\?limit=\d+&offset=\d+$/.test(p)), resultCalls.join(' ')) // project-wide list, no per-run walk
 })
 
 test('script-prep-flow R17: Pyrite "automated" is field 97, the test-title id list is no longer read', async () => {
@@ -477,4 +488,72 @@ test('automate-yes-only R6: MA drops a Manual case with a reason line; Pyrite dr
   assert.deepEqual(py.manualCases.map(c => [c.id, c.code, c.reason]), [[2, 'PYRITE', 'ไม่มีบัญชีทดสอบ'], [3, 'PYRITE', 'ใช้ ThaID เท่านั้น']])
   const noList = await core.buildPyriteOverview({ fetchJson: ovMock({ cases, runs: [] }), now: NOW2 })
   assert.equal(noList.cases.total, 3); assert.equal(noList.manualExcluded, null) // R3 unchanged
+})
+
+// ── spec docs/sdd/pyrite-latest-any-run (owner 22 Dec 2026 "แก้ให้นับทุก run") ──
+const openRun = (id, title, cases) => ({ id, title, status: 0, start_time: '2026-12-21 22:00:00', end_time: null, cases })
+const FIXED = (extra = {}) => ({ ...extra })
+
+test('any-run P1/P2: a newer failed result in an open run beats an older passed one; a run that lists a case with no result hides nothing', async () => {
+  const cases = [f97(kase(1, 1, 0)), f97(kase(2, 1, 0)), f97(kase(3, 1, 0))].map(yes)
+  const runs = [run(11, '2026-12-16 11:22:14', [1, 2, 3], 'Latest Automation Testing'), openRun(20, 'W4 PYR-9 post-merge', [1, 2])]
+  const results = {
+    11: [{ case_id: 1, status: 'passed' }, { case_id: 2, status: 'passed' }, { case_id: 3, status: 'passed' }],
+    20: [{ case_id: 1, status: 'failed', end_time: '2026-12-21 22:40:00' }], // run 20 lists case 2 but holds no result for it
+  }
+  const o = await core.buildPyriteOverview({ fetchJson: ovMock({ cases, runs, results }), now: NOW2 })
+  assert.deepEqual([o.cases.passed, o.cases.notPassed, o.cases.waiting], [2, 1, 0])
+  assert.deepEqual([o.breakdown.failed, o.breakdown.notRun], [1, 0])
+})
+
+test('any-run P1: a case that is not automated stays TO BE AUTOMATED whatever any run holds; automated with no result anywhere is not run', async () => {
+  const cases = [f97(kase(1, 1, 0)), kase(2, 1, 0), f97(kase(3, 1, 0))].map(yes)
+  const runs = [openRun(20, 'W4 PYR-9 post-merge', [1, 2])]
+  const results = { 20: [{ case_id: 1, status: 'passed', end_time: '2026-12-21 22:40:00' }, { case_id: 2, status: 'passed', end_time: '2026-12-21 22:41:00' }] }
+  const o = await core.buildPyriteOverview({ fetchJson: ovMock({ cases, runs, results }), now: NOW2 })
+  assert.deepEqual([o.cases.passed, o.cases.notPassed, o.cases.waiting, o.breakdown.notRun], [1, 1, 1, 1])
+})
+
+test('any-run P2: equal end_time, the later result in the list wins; a result of an out-of-scope case id is ignored', async () => {
+  const cases = [f97(kase(1, 1, 0))].map(yes)
+  const runs = [run(1, '2026-12-20 10:00:00', [1]), run(2, '2026-12-20 10:00:00', [1])]
+  const results = { 1: [{ case_id: 1, status: 'passed', end_time: '2026-12-20 10:00:00' }, { case_id: 99, status: 'failed', end_time: '2026-12-22 10:00:00' }], 2: [{ case_id: 1, status: 'failed', end_time: '2026-12-20 10:00:00' }] }
+  const o = await core.buildPyriteOverview({ fetchJson: ovMock({ cases, runs, results }), now: NOW2 })
+  assert.deepEqual([o.cases.total, o.cases.passed, o.cases.notPassed], [1, 0, 1]) // run 2 comes later in the list
+})
+
+test('any-run P3: run names the run of the newest counted result (id, title, its end_time) and the source', async () => {
+  const cases = [f97(kase(1, 1, 0)), f97(kase(2, 1, 0))].map(yes)
+  const runs = [run(11, '2026-12-16 11:22:14', [1, 2], 'Latest Automation Testing'), openRun(20, 'W4 PYR-9 post-merge', [2])]
+  const results = { 11: [{ case_id: 1, status: 'passed' }], 20: [{ case_id: 2, status: 'passed', end_time: '2026-12-21 22:40:00' }] }
+  const o = await core.buildPyriteOverview({ fetchJson: ovMock({ cases, runs, results }), now: NOW2 })
+  assert.deepEqual([o.run.id, o.run.title, o.run.completedAt], [20, 'W4 PYR-9 post-merge', '2026-12-21 22:40:00'])
+  assert.equal(o.resultSource, 'any-run')
+  assert.equal(o.runsUsed, 2) // two runs supply a counted result
+})
+
+test('any-run P2/P5: results come from the project-wide list (no run filter), all runs are read for titles, no per-run result walk', async () => {
+  const cases = [f97(kase(1, 1, 0))].map(yes)
+  const runs = [run(11, '2026-12-16 11:22:14', [1], 'Latest Automation Testing')]
+  const base = ovMock({ cases, runs, results: { 11: [{ case_id: 1, status: 'passed' }] } })
+  const paths = []
+  await core.buildPyriteOverview({ fetchJson: p => { paths.push(p); return base(p) }, now: NOW2 })
+  const resultPaths = paths.filter(p => p.startsWith('/result/'))
+  assert.ok(resultPaths.length >= 1 && resultPaths.every(p => /^\/result\/Pyrite\?limit=\d+&offset=\d+$/.test(p)), resultPaths.join(' '))
+  assert.ok(paths.filter(p => p.startsWith('/run/')).every(p => !/status=complete/.test(p)), paths.join(' '))
+})
+
+test('any-run P4: a rejected result page rejects the whole build (no partial numbers)', async () => {
+  const cases = [f97(kase(1, 1, 0))].map(yes)
+  const base = ovMock({ cases, runs: [run(11, '2026-12-16 11:22:14', [1], 'Latest Automation Testing')], results: { 11: [{ case_id: 1, status: 'passed' }] } })
+  await assert.rejects(core.buildPyriteOverview({ fetchJson: p => (p.startsWith('/result/') ? Promise.reject(new Error('Qase HTTP 500')) : base(p)), now: NOW2 }), /500/)
+})
+
+test('any-run P6: the OLS build keeps the Latest-run walk (an open run and a newer result elsewhere change nothing)', async () => {
+  const cases = [f97(kase(1, 1, 0))].map(yes)
+  const runs = [run(6, '2026-12-16 11:22:14', [1], 'Latest Automation Testing'), openRun(20, 'W4 post-merge', [1])]
+  const results = { 6: [{ case_id: 1, status: 'passed' }], 20: [{ case_id: 1, status: 'failed', end_time: '2026-12-21 22:40:00' }] }
+  const o = await core.buildOlsOverview({ fetchJson: ovMock({ cases, runs, results }), now: NOW2 })
+  assert.deepEqual([o.cases.passed, o.cases.notPassed], [1, 0])
+  assert.equal(o.resultSource, 'latest-run')
 })
