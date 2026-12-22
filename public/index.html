@@ -1521,7 +1521,7 @@ function paintLive(tab, d, refresh, animate) {
       <div class="card">
         <div class="card-label">PASSED</div>
         <div class="card-value teal">${n(c.passed)}<span class="ols-pct">${pl(c.passed, c.passedPercent)}</span></div>
-        <div class="card-sub">latest run result passed</div>
+        <div class="card-sub">${d.resultSource === 'any-run' ? 'newest result passed (any run)' : 'latest run result passed'}</div>
       </div>
       <div class="card">
         <div class="card-label">NOT PASSED</div>
