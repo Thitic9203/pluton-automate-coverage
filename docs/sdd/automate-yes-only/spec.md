@@ -9,6 +9,9 @@ Owner 15 Dec 2026 (pluton-ai-agent chat): "ข้อไหนเป็น manual
 - R2 The listed case still shows, with its reason, in the tab's collapsed "เคส Manual" section (unchanged).
 - R3 When `/api/manual-cases` cannot be read, the tab counts every case as before (fail open) and the build says so in its result
   (`manualExcluded: null`), so the board parity check (pluton-ai-agent board-coverage-parity) never compares a list it did not read.
+- R3a (22 Dec 2026) Before R3 applies, the list read must be tried again and hedged the same way as the Qase pages (`retryable`,
+  `hedged`: ma-tabs R28, R40). Measured 22 Dec 2026 09:36: one read hung for the full 10 s, the tab showed 1934 cases instead of 1826
+  while the board showed 1826; six reads right after took 0.06-0.5 s.
 - R4 (replaced 16 Dec 2026) OLS rows of the list carry no Qase case id (codes such as `REC-003`), so the OLS tab cannot use the list.
   It reads the Qase case instead. An OLS case is Automate = No only when both hold: Automation Status (custom field 97) is Manual
   (`1`) and its description carries a reason line `Manual (<kind>): <reason>` (written by the ols-qa-automate Manual script, e.g.
