@@ -1418,8 +1418,13 @@ async function renderLive(tab, card = null) {
     let manualIds = null
     if (tab.manual === 'PYR') {
       try {
-        const r = await fetch('/api/manual-cases', { cache: 'no-store', signal: AbortSignal.timeout(MA_PAGE_TIMEOUT_MS) })
-        if (r.ok) manualIds = core.pyriteManualReasons(await r.json()) // automate-yes-only R6: id -> reason
+        // automate-yes-only R3a: tried again and hedged like the Qase pages, so one slow answer does not bring the listed cases back
+        const readManual = core.retryable(core.hedged(async path => {
+          const r = await fetch(path, { cache: 'no-store', signal: AbortSignal.timeout(MA_PAGE_TIMEOUT_MS) })
+          if (!r.ok) throw Object.assign(new Error('manual list HTTP ' + r.status), { status: r.status, retryAfter: r.headers.get('Retry-After') })
+          return r.json()
+        }))
+        manualIds = core.pyriteManualReasons(await readManual('/api/manual-cases')) // automate-yes-only R6: id -> reason
       } catch { manualIds = null } // R3: count every case, the result says manualExcluded null
     }
     d = await core[tab.build]({ fetchJson, ...(tab.args ? tab.args() : {}), ...(manualIds ? { manualIds } : {}) }) // R26: measuredAt = now
