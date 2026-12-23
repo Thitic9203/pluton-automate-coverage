@@ -1099,8 +1099,11 @@ function escapeHtml(s) {
   ))
 }
 
+let appStarted = false
 function showApp() {
   document.getElementById('app').classList.remove('hidden')
+  if (appStarted) return // tab-load-incremental T7: a second sign-in event must not add the listeners again (each click then loaded a tab twice)
+  appStarted = true
   setupNav()
   if (activeView === 'ma') renderView() // MA tab reads its own JSON; it does not wait for the old Qase loader
   document.getElementById('logout-btn').addEventListener('click', () => signOut(auth))
@@ -1320,12 +1323,12 @@ const LIVE_TABS = {
     source: '<strong>Qase project MA</strong>, every suite counted together', // ma-every-suite E4
   },
   ols: {
-    view: 'ols', cacheKey: 'pluton-ols-overview-six', build: 'buildOlsOverview', project: 'OLS', manual: 'OLS', e2e: true, latest: true, // script-prep-flow R17: new key (e2e-only R8 pattern), a Yes-only payload never painted as six numbers
+    view: 'ols', cacheKey: 'pluton-ols-overview-six', storeKey: 'pluton-ols-results-1', build: 'buildOlsOverview', project: 'OLS', manual: 'OLS', e2e: true, latest: true, // script-prep-flow R17: new key (e2e-only R8 pattern), a Yes-only payload never painted as six numbers
     title: 'OLS · Automation progress', scope: 'All cases of project OLS on Qase.io',
     source: '<strong>Qase project OLS</strong>, every case in the project',
   },
   pyrite: { // spec docs/sdd/pyrite-tab-pluton R2, R3
-    view: 'pyrite', cacheKey: 'pluton-pyrite-overview-six', build: 'buildPyriteOverview', project: 'Pyrite', manual: 'PYR', e2e: true, latest: true, // script-prep-flow R17: field 97, no test-title read
+    view: 'pyrite', cacheKey: 'pluton-pyrite-overview-six', storeKey: 'pluton-pyrite-results-1', build: 'buildPyriteOverview', project: 'Pyrite', manual: 'PYR', e2e: true, latest: true, // script-prep-flow R17: field 97, no test-title read
     title: 'Pyrite · Automation progress', scope: 'All cases of project Pyrite on Qase.io',
     source: '<strong>Qase project Pyrite</strong>, every case in the project',
   },
@@ -1387,13 +1390,13 @@ function renderMa() { return renderLive(LIVE_TABS.ma) }
 // tab-load-5s R5: the ticket card loads beside the Qase numbers; the cached paint never waits for it
 function renderOls() {
   const card = olsTicketsCard().then(h => { olsTicketsHtml = h; fillTicketsSlot('ols', h) }) // R16: re-read on every open; R2c: fills in place
-  return renderLive(LIVE_TABS.ols, card)
+  return Promise.all([renderLive(LIVE_TABS.ols), card]) // tab-load-incremental I9: neither waits for the other
 }
 function renderPyrite() {
   const card = pyriteTicketsCard().then(h => { pyriteTicketsHtml = h; fillTicketsSlot('pyrite', h) }) // pyrite-tab-pluton R4: live on every open; R2c: fills in place
-  return renderLive(LIVE_TABS.pyrite, card)
+  return Promise.all([renderLive(LIVE_TABS.pyrite), card]) // I9
 }
-async function renderLive(tab, card = null) {
+async function renderLive(tab) {
   const content = document.getElementById('content')
   const seq = ++liveSeq[tab.view]
   let latest = null
@@ -1404,9 +1407,15 @@ async function renderLive(tab, card = null) {
     ? `<div class="ols-top ols-top-2"><div class="ols-head"><h2>${tab.title}</h2><span class="ols-scope">${tab.scope}</span></div><div class="loading"><div class="spinner"></div> Loading Qase ${tab.project}…</div><div class="ols-top-side" id="tickets-slot" data-tickets-slot>${ticketsSlotHtml(tab.view)}</div></div>`
     : `<div class="loading"><div class="spinner"></div> Loading Qase ${tab.project}…</div>`
   setLivePill(cached && cached.measuredAt, 'Updating from Qase…')
-  let d
+  let d, results = null
   try {
     const core = await import('/ma-progress-core.mjs')
+    if (tab.storeKey) {
+      try { // tab-load-incremental I1, I5: read only changed results; ?fresh=1 forces a Full read
+        const { resultSource } = await import('/result-store.mjs')
+        results = resultSource({ storage: localStorage, key: tab.storeKey, fresh: new URLSearchParams(location.search).get('fresh') === '1' })
+      } catch { results = null } // silent-ok: I12, without the source every result page is read
+    }
     if (tab.latest) latest = lookupLatestRun(tab, seq, core) // K2: live on every open; K4a: fills in place, never awaited
     const fetchJson = core.retryable(core.hedged(async path => { // R28 retry · R40 hedge after 4 s
       // no-store: the hedge must not wait behind the browser's cache lock on the same URL
@@ -1427,10 +1436,9 @@ async function renderLive(tab, card = null) {
         manualIds = core.pyriteManualReasons(await readManual('/api/manual-cases')) // automate-yes-only R6: id -> reason
       } catch { manualIds = null } // R3: count every case, the result says manualExcluded null
     }
-    d = await core[tab.build]({ fetchJson, ...(tab.args ? tab.args() : {}), ...(manualIds ? { manualIds } : {}) }) // R26: measuredAt = now
+    d = await core[tab.build]({ fetchJson, ...(tab.args ? tab.args() : {}), ...(manualIds ? { manualIds } : {}), ...(results ? { results } : {}) }) // R26: measuredAt = now
     if (!liveValid(tab, d)) throw new Error('unexpected shape')
   } catch (e) {
-    await card
     if (tab.latest && !latest && seq === liveSeq[tab.view]) latestRun[tab.view] = { seq, status: 'failed', error: e.message } // core never loaded
     if (activeView !== tab.view || seq !== liveSeq[tab.view]) return
     setLivePill(cached && cached.measuredAt, 'Update failed — showing the last numbers')
@@ -1438,9 +1446,9 @@ async function renderLive(tab, card = null) {
     content.innerHTML = `<div class="error-msg">Could not load ${tab.project} progress from Qase (${escapeHtml(e.message)}). Reload the page to try again.</div>`
     return
   }
-  await card // arrives long before the Qase numbers; awaited so the live paint carries the fresh card
   if (activeView !== tab.view || seq !== liveSeq[tab.view]) return
   try { localStorage.setItem(tab.cacheKey, JSON.stringify(d)) } catch {}
+  if (results) results.commit() // I7: only after a load that succeeded
   setLivePill(d.measuredAt, 'Refreshes each time you open this tab')
   paintLive(tab, d, null, !cached)
 }

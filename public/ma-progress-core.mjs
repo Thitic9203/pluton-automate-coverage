@@ -6,6 +6,7 @@ const SYSTEMS = ['MICA1', 'EVMS', 'ELMS', 'CBMS'] // display order; keys in the 
 const AUTOMATED = 2 // Qase case.automation: 0 not automated, 1 to be automated, 2 automated
 const PAGE = 100
 const MAX_IN_FLIGHT = 8 // R38: Qase allows 50 requests per 10 s; the page also runs the old tab's loader
+const MAX_IN_FLIGHT_INCREMENTAL = 16 // tab-load-incremental I11 (owner 23 Dec 2026): a load that reads only changed results is about 24 requests
 
 const norm = s => String(s || '').replace(/\s+/g, '').toUpperCase()
 const pct = (n, d) => (d ? Math.round((n / d) * 1000) / 10 : 0)
@@ -13,7 +14,8 @@ const pct = (n, d) => (d ? Math.round((n / d) * 1000) / 10 : 0)
 const isComplete = r => Boolean(r.end_time)
 
 // R25: first page tells the total; the remaining pages go out together and land in offset order.
-async function fetchAll(fetchJson, path) {
+// `info.total` receives the project-wide total; `width` is how many pages of this list are asked for at once.
+async function fetchAll(fetchJson, path, info = {}, width = MAX_IN_FLIGHT) {
   const sep = path.includes('?') ? '&' : '?'
   const page = async offset => {
     const body = await fetchJson(`${path}${sep}limit=${PAGE}&offset=${offset}`)
@@ -22,6 +24,7 @@ async function fetchAll(fetchJson, path) {
   }
   const first = await page(0)
   const out = [...(first.entities || [])]
+  info.total = first.total
   const total = first.filtered ?? first.total ?? out.length // tab-load-5s R1: on /result?run=X "total" is project-wide
   if (!out.length || out.length >= total) return out
   const offsets = []
@@ -31,16 +34,16 @@ async function fetchAll(fetchJson, path) {
   const worker = async () => {
     while (next < offsets.length) { const i = next++; pages[i] = await page(offsets[i]) }
   }
-  await Promise.all(Array.from({ length: Math.min(MAX_IN_FLIGHT, offsets.length) }, worker))
+  await Promise.all(Array.from({ length: Math.min(width, offsets.length) }, worker))
   for (const r of pages) out.push(...(r.entities || []))
   return out
 }
 
-// tab-load-5s R4: at most `max` calls of fetchJson running at once; the rest wait in arrival order.
-function limited(fetchJson, max) {
+// tab-load-5s R4: at most `cap.max` calls of fetchJson running at once (I11: the cap can drop mid-load); the rest wait in arrival order.
+function limited(fetchJson, cap) {
   let active = 0
   const queue = []
-  const pump = () => { while (active < max && queue.length) queue.shift()() }
+  const pump = () => { while (active < cap.max && queue.length) queue.shift()() }
   return path => new Promise((resolve, reject) => {
     queue.push(() => {
       active++
@@ -169,7 +172,7 @@ export function manualReasonOf(c) {
 
 // automate-yes-only R4-R6: one rule for MA, OLS and Pyrite. A case leaves every count when field 97 is Manual and it has a reason line,
 // or (Pyrite) it is on the manual list (`listed`: Map id -> reason, or Set). Returns the overview plus `manualExcluded` and `manualCases`.
-async function buildManualAware({ fetchJson, now, project, code, listed = null, runFilter = null, resultSource = 'latest-run' }) {
+async function buildManualAware({ fetchJson, now, project, code, listed = null, runFilter = null, resultSource = 'latest-run', results = null }) {
   const rows = []
   const excludeIf = c => {
     const own = automationStatusManual(c) ? manualReasonOf(c) : null
@@ -179,17 +182,18 @@ async function buildManualAware({ fetchJson, now, project, code, listed = null, 
     rows.push({ id: Number(c.id), title: String(c.title || ''), suiteId: c.suite_id, reason: own || listReason || '—' })
     return true
   }
-  const o = await buildOverview({ fetchJson, now, project, runFilter, automatedIf: automationStatusAutomated, e2eOnly: true, excludeIf, resultSource })
-  let suites = new Map()
-  if (rows.length) {
+  const suiteBox = project === PROJECT ? null : {} // tab-load-incremental I10, I14: OLS and Pyrite read the suites beside the cases
+  const o = await buildOverview({ fetchJson, now, project, runFilter, automatedIf: automationStatusAutomated, e2eOnly: true, excludeIf, resultSource, results, suiteBox })
+  let suites = new Map((suiteBox && suiteBox.list || []).map(x => [x.id, String(x.title || '')]))
+  if (rows.length && !suiteBox) {
     try { suites = new Map((await fetchAll(fetchJson, `/suite/${project}`)).map(x => [x.id, String(x.title || '')])) } catch { /* R5: module shows — */ } // silent-ok: R5, never fails the tab
   }
   const manualCases = rows.sort((a, b) => a.id - b.id).map(r => ({ id: r.id, code, title: r.title, module: suites.get(r.suiteId) || '—', reason: r.reason }))
   return { ...o, manualExcluded: manualCases.length, manualCases }
 }
 
-export async function buildOlsOverview({ fetchJson, now = new Date() }) {
-  return buildManualAware({ fetchJson, now, project: 'OLS', code: 'OLS' }) // automate-yes-only R4, R6
+export async function buildOlsOverview({ fetchJson, now = new Date(), results = null }) {
+  return buildManualAware({ fetchJson, now, project: 'OLS', code: 'OLS', results }) // automate-yes-only R4, R6
 }
 
 /** Spec pyrite-tab-pluton R2: every case in Qase project Pyrite. */
@@ -197,11 +201,11 @@ export async function buildOlsOverview({ fetchJson, now = new Date() }) {
 // "automated" = field 97 for both projects; the pyrite-qa-e2e test-title id list (/api/pyrite-automated) is no longer read.
 // qase-latest-run-link K7 (pluton-ai-agent qase-latest-run L12): the automated run is the one recreated run titled exactly
 // LATEST_RUN_TITLE (defined below, hoisted at call time); the old "Pyrite Automate ·" rounds are deleted by L8.
-export async function buildPyriteOverview({ fetchJson, now = new Date(), manualIds = null }) {
+export async function buildPyriteOverview({ fetchJson, now = new Date(), manualIds = null, results = null }) {
   // automate-yes-only R1, R3: the manual list's PYRITE-<id> cases leave every count; no list read = count every case, manualExcluded null
   // R3: no list read = count every case (no exclusion at all), manualExcluded null; R6: with the list, the shared rule
-  if (!manualIds) return { ...(await buildOverview({ fetchJson, now, project: 'Pyrite', automatedIf: automationStatusAutomated, e2eOnly: true, resultSource: 'any-run' })), manualExcluded: null, manualCases: [] }
-  return buildManualAware({ fetchJson, now, project: 'Pyrite', code: 'PYRITE', listed: manualIds, resultSource: 'any-run' }) // pyrite-latest-any-run P1
+  if (!manualIds) return { ...(await buildOverview({ fetchJson, now, project: 'Pyrite', automatedIf: automationStatusAutomated, e2eOnly: true, resultSource: 'any-run', results })), manualExcluded: null, manualCases: [] }
+  return buildManualAware({ fetchJson, now, project: 'Pyrite', code: 'PYRITE', listed: manualIds, resultSource: 'any-run', results }) // pyrite-latest-any-run P1
 }
 
 // Spec e2e-only R1, R3, R6: Qase custom field 57 "IsE2E" (selectbox "1" Yes, "2" No); no entry or empty = unclassified.
@@ -216,15 +220,22 @@ export function e2eOf(c) { // exported for lib/e2e-tickets-core.mjs (e2e-only R1
 }
 
 // Spec live-qase-tabs R2–R4: each case takes its result from the newest completed run that lists it.
-async function buildOverview({ fetchJson: rawFetch, now, project, runFilter = null, automated = null, automatedIf = null, e2eOnly = false, exclude = null, excludeIf = null, resultSource = 'latest-run' }) {
-  const fetchJson = limited(rawFetch, MAX_IN_FLIGHT) // tab-load-5s R4: one in-flight cap for the whole tab load
+// tab-load-incremental I1, I12: `results` (public/result-store.mjs) reads only changed results; without it every result page is read.
+async function buildOverview({ fetchJson: rawFetch, now, project, runFilter = null, automated = null, automatedIf = null, e2eOnly = false, exclude = null, excludeIf = null, resultSource = 'latest-run', results = null, suiteBox = null }) {
+  const cap = { max: results && results.incremental ? MAX_IN_FLIGHT_INCREMENTAL : MAX_IN_FLIGHT } // I11
+  const onFull = () => { cap.max = MAX_IN_FLIGHT }
+  const fetchJson = limited(rawFetch, cap) // tab-load-5s R4: one in-flight cap for the whole tab load
   // pyrite-latest-any-run P2, P5: 'any-run' reads every run (titles) and Qase's project-wide result list beside the case pages
   const anyRun = resultSource === 'any-run'
-  const [cases, allRuns, allResults] = await Promise.all([ // tab-load-5s R2
-    fetchAll(fetchJson, `/case/${project}`),
-    fetchAll(fetchJson, anyRun ? `/run/${project}` : `/run/${project}?status=complete&include=cases`),
-    anyRun ? fetchAll(fetchJson, `/result/${project}`) : null,
+  const read = (path, info) => fetchAll(fetchJson, path, info, cap.max)
+  const runsRead = read(anyRun ? `/run/${project}` : `/run/${project}?status=complete&include=cases`)
+  const [cases, allRuns, allResults, suiteList] = await Promise.all([ // tab-load-5s R2
+    read(`/case/${project}`),
+    runsRead,
+    !anyRun ? null : results ? results.anyRun({ read, project, runs: runsRead, onFull }) : read(`/result/${project}`),
+    suiteBox ? read(`/suite/${project}`).catch(() => null) : null, // silent-ok: automate-yes-only R5, the module shows a dash
   ])
+  if (suiteBox) suiteBox.list = suiteList
   const runs = anyRun ? [] : allRuns.filter(r => isComplete(r) && (!runFilter || runFilter(r)))
   const automatedSet = automated ? await automated : null
   const isAutomated = c => automatedSet ? automatedSet.has(c.id) : automatedIf ? automatedIf(c) : c.automation === AUTOMATED
@@ -262,7 +273,9 @@ async function buildOverview({ fetchJson: rawFetch, now, project, runFilter = nu
     for (const res of last.values()) {
       if (!autoIds.has(res.case_id)) continue
       used.add(res.run_id)
-      if (!newest || String(res.end_time || '') >= String(newest.end_time || '')) newest = res
+      // equal end_time in two runs: the higher run id, so the answer does not depend on the order the cases were read in (I6)
+      const a = String(res.end_time || ''), b = newest ? String(newest.end_time || '') : ''
+      if (!newest || a > b || (a === b && res.run_id >= newest.run_id)) newest = res
     }
     runsUsed = used.size
     if (newest) { // P3: the run of the newest counted result, with that result's own time
@@ -282,7 +295,9 @@ async function buildOverview({ fetchJson: rawFetch, now, project, runFilter = nu
       plan.push({ r, mine })
       for (const id of mine) pending.delete(id)
     }
-    const planned = await Promise.all(plan.map(({ r }) => fetchAll(fetchJson, `/result/${project}?run=${r.id}`)))
+    const planned = results
+      ? await results.byRun({ read, project, plan: plan.map(({ r }) => r), list: runs, onFull }) // I3
+      : await Promise.all(plan.map(({ r }) => read(`/result/${project}?run=${r.id}`)))
     latest = plan.length ? plan[0].r : null; runsUsed = plan.length
     plan.forEach(({ mine }, i) => { // newest first, as before
       const take = new Set(mine)

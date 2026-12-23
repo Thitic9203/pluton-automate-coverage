@@ -359,7 +359,7 @@ test('card-fetch-timeout R1: a never-answering ticket card still lets the live O
   const outcome = await Promise.race([done.then(() => 'painted'), new Promise(r => setTimeout(() => r('hung'), 500))])
   assert.equal(outcome, 'painted')
   assert.doesNotMatch(content.innerHTML, /updating from Qase/)
-  assert.match(content.innerHTML, /Ticket figure not available/)
+  assert.match(els['tickets-slot'].innerHTML, /Ticket figure not available/) // tab-load-incremental I9: the card fills its own slot, the paint no longer waits for it
   assert.equal(els['live-sub'].textContent, 'Refreshes each time you open this tab')
 })
 
