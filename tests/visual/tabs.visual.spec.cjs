@@ -16,6 +16,14 @@ export const onAuthStateChanged = (a, cb) => { setTimeout(() => cb({ email: 'thi
 const kase = (id, suite_id, automation, type) => ({ id, suite_id, automation, custom_fields: [...(type ? [{ id: 4, value: String(type) }] : []), ...(automation === 2 ? [{ id: 97, value: '2' }] : [])] })
 // spec docs/sdd/e2e-only R1, R3: OLS / Pyrite fixtures carry IsE2E (field 57): the last two cases are No and unclassified
 const isE2E = (c, i, all) => i === all.length - 1 ? c : { ...c, custom_fields: [...c.custom_fields, { id: 57, value: i === all.length - 2 ? '2' : '1' }] }
+// visual-suite-repair V1 (automate-yes-only R4, R6): a Manual case (field 97) with a reason line leaves every count and is listed in the table
+const manual = (id, suite_id, title, reason) => ({ id, suite_id, title, automation: 0, description: reason ? `Manual (2026-12-16): ${reason}` : '', custom_fields: reason ? [{ id: 97, value: '1' }] : [] })
+const LONG_TITLE = 'Upload_certificate_pdf_through_the_native_file_dialog_of_the_operating_system'
+const MANUAL_ROWS = { // what the table must show, in order (R5b: by reason, then id)
+  ma: [],
+  ols: [['OLS-121', LONG_TITLE, 'Fixture suite', 'กล่องเลือกไฟล์ของระบบปฏิบัติการ'], ['OLS-120', 'Scan QR code with the mobile camera', 'Fixture suite', 'ใช้กล้องของเครื่องจริง']],
+  pyrite: [['PYRITE-220', 'Pay by QR', 'Fixture suite', 'ต้องใช้แอปธนาคาร']],
+}
 const DATA = {
   MA: {
     suites: [{ id: 1, title: 'MICA1', parent_id: null }, { id: 2, title: 'EVMS', parent_id: null }],
@@ -25,16 +33,18 @@ const DATA = {
     results: { 2: [1, 2, 3, 4, 5, 6].map(id => ({ case_id: id, status: 'passed' })).concat([{ case_id: 7, status: 'failed' }]) },
   },
   OLS: {
-    suites: [],
-    cases: [...Array(12)].map((_, i) => kase(100 + i, 9, i < 8 ? 2 : 0, i % 3 ? (i % 4) + 1 : null)).map(isE2E),
+    suites: [{ id: 9, title: 'Fixture suite', parent_id: null }],
+    cases: [...Array(12)].map((_, i) => kase(100 + i, 9, i < 8 ? 2 : 0, i % 3 ? (i % 4) + 1 : null)).map(isE2E)
+      .concat(manual(120, 9, 'Scan QR code with the mobile camera', 'ใช้กล้องของเครื่องจริง'), manual(121, 9, LONG_TITLE, 'กล่องเลือกไฟล์ของระบบปฏิบัติการ')),
     runs: [{ id: 8, title: 'Fixture OLS run', start_time: '2026-10-28T10:00:00+07:00', end_time: '2026-10-28T10:40:00+07:00', cases: [100, 101, 102, 103, 104, 105] }],
     // qase-latest-run-link K3: two exact titles (newest id 31 wins) and one near title that must be ignored
     latestRuns: [{ id: 17, title: 'Latest E2E Automation Testing' }, { id: 40, title: 'Latest E2E Automation Testing (copy)' }, { id: 31, title: 'Latest E2E Automation Testing' }],
     results: { 8: [{ case_id: 100, status: 'passed' }, { case_id: 101, status: 'passed' }, { case_id: 102, status: 'failed' }, { case_id: 103, status: 'skipped' }, { case_id: 104, status: 'passed' }, { case_id: 105, status: 'blocked' }] },
   },
   Pyrite: { // spec docs/sdd/pyrite-tab-pluton R10
-    suites: [],
-    cases: [...Array(10)].map((_, i) => kase(200 + i, 5, 0, i < 6 ? (i % 4) + 1 : null)).map(isE2E),
+    suites: [{ id: 5, title: 'Fixture suite', parent_id: null }],
+    cases: [...Array(10)].map((_, i) => kase(200 + i, 5, 0, i < 6 ? (i % 4) + 1 : null)).map(isE2E)
+      .concat(manual(220, 5, 'Pay by QR', null)), // automate-yes-only R1: out of the counts because the manual list names it
     runs: [{ id: 9, title: 'Latest Automation Testing', // qase-latest-run-link K7 + automate-all-wording W4: the run the Pyrite tab counts (new title)
        start_time: '2026-11-28T10:00:00+07:00', end_time: '2026-11-28T10:20:00+07:00', cases: [200, 201, 202, 203] }],
     // K4: the run-search answer is mocked on its own (not derived from runs) so the matrix keeps one empty-state tab
@@ -67,12 +77,9 @@ async function open(pageObj, view, opts = {}) {
     body: JSON.stringify({ measuredAt: '2026-11-28T15:00:00.000Z', caseIds: [200, 201, 202, 203, 204] }) }))
   await pageObj.route('**/api/pyrite-tickets', r => r.fulfill({ contentType: 'application/json',
     body: JSON.stringify({ measuredAt: '2026-10-28T15:40:00.000Z', done: 3, withAutomatedCase: 2, percent: 66.7, unclassified: 0, doneInScope: 33, filters: { automated: 24026, all: 24025 } }) }))
-  // every-case-automate R20a (c) T23: manual-case list fixture (OLS 2 cases incl. one long unbroken title, PYR 1 case)
+  // automate-yes-only R1, R6: the manual list is read on the Pyrite tab only; its reason is used when the case has no reason line
   await pageObj.route('**/api/manual-cases', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({
-    generatedAt: '2026-12-06T09:18:40.173Z', source: 'skip-line-audit ols@4b8311d5 pyrite@47c2e775', cases: [
-      { project: 'OLS', caseId: 101, title: 'Scan QR code with the mobile camera', reason: 'native camera, no browser API' },
-      { project: 'OLS', caseId: 102, title: 'Upload_certificate_pdf_through_the_native_file_dialog_of_the_operating_system', reason: 'native file dialog' },
-      { project: 'PYR', caseId: 201, title: 'Pay by QR', reason: 'bank app needed' }] }) }))
+    generatedAt: '2026-12-16T09:18:40.173Z', cases: [{ project: 'PYR', caseId: 'PYRITE-220', title: 'Pay by QR', reason: 'ต้องใช้แอปธนาคาร' }] }) }))
   await pageObj.route('**/api/qase/**', r => {
     const u = new URL(r.request().url())
     const [, , , kind, project] = u.pathname.split('/')
@@ -173,31 +180,44 @@ for (const theme of ['light', 'dark']) {
             await expect(note).toHaveText('ยังไม่มี Latest run')
           }
         }
-        // every-case-automate R20a (c) T23: collapsed <details>, count, tap target, and when opened no horizontal overflow
-        if (view !== 'ma') {
-          const mc = p.locator('.mc-card')
+        // automate-yes-only R5b, R5c, R5d, R6: one Manual table on every tab, its count at the right, 44 px controls, no page overflow
+        {
+          const rows = MANUAL_ROWS[view], mc = p.locator('.mc-card')
           await expect(mc).toHaveCount(1)
-          await expect(mc.locator('.mc-count')).toHaveText(view === 'ols' ? '2' : '1')
-          expect(await mc.evaluate(el => el.open)).toBe(false)
-          expect(await mc.locator('summary').evaluate(el => getComputedStyle(el).minHeight)).toBe('44px')
-          await expect(mc.locator('.mc-meta')).toBeHidden()
-          await mc.locator('summary').click()
-          await expect(mc.locator('tbody tr')).toHaveCount(view === 'ols' ? 2 : 1)
-          await expect(mc.locator('.mc-meta')).toContainText('skip-line-audit ols@4b8311d5')
+          await expect(mc.locator('.mcx-title')).toContainText('Manual Test Cases Excluded from Automation Coverage')
+          await expect(mc.locator('.mc-count')).toHaveText(rows.length === 1 ? '1 Case' : `${rows.length} Cases`)
+          expect(await mc.locator('.mcx-title').evaluate(el => { // R5d: the count never overlaps the title text
+            const t = document.createRange(); t.selectNodeContents(el.firstChild)
+            const c = el.querySelector('.mc-count').getBoundingClientRect()
+            return [...t.getClientRects()].every(x => x.right <= c.left + 0.5) && c.right <= el.getBoundingClientRect().right + 0.5
+          })).toBe(true)
+          if (!rows.length) await expect(mc.locator('.mc-empty')).toHaveText('No manual test cases.')
+          else {
+            await expect(mc.locator('thead th')).toHaveText(['Case ID', 'Test Case', 'Module', 'Reason'])
+            expect(await mc.locator('tbody tr').evaluateAll(trs => trs.map(tr => [...tr.cells].map(td => td.textContent)))).toEqual(rows)
+            await expect(mc.locator('tbody a').first()).toHaveAttribute('href', `https://app.qase.io/case/${rows[0][0]}`)
+            await expect(mc.locator('.mcx-nav')).toContainText('Page 1 of 1')
+            await mc.locator('[data-mc-menu]').click()
+            await expect(mc.locator('.mcx-list li')).toHaveText(['25', '50', '75', '100'])
+            const box = await mc.locator('.mcx-nav button, .mcx-list li').evaluateAll(els => els.map(el => { const b = el.getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height), el.tagName] }))
+            expect(box.filter(([w, h, tag]) => h < 44 || (tag === 'BUTTON' && w < 44))).toEqual([])
+            await p.keyboard.press('Escape')
+            await expect(mc.locator('.mcx-list')).toBeHidden()
+            await p.evaluate(() => document.activeElement.blur())
+          }
           expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
-          expect(await mc.locator('.mc-scroll').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
-          await mc.locator('summary').click()
-          expect(await mc.evaluate(el => el.open)).toBe(false)
-        } else await expect(p.locator('.mc-card')).toHaveCount(0)
+        }
         // spec docs/sdd/ui-scale-70 R1: whole page at 70%; R3: #app still fills the window height
         expect(await p.evaluate(() => getComputedStyle(document.body).zoom)).toBe('0.7')
         const appH = await p.evaluate(() => document.getElementById('app').getBoundingClientRect().height)
         expect(appH).toBeGreaterThanOrEqual(899)
         // fullPage sizes the shot in unzoomed px under CSS zoom (900 px wide page -> 1286 px shot, unstable pixels
         // beyond the rendered area), so grow the viewport to the real document height and shoot the viewport.
-        const docH = await p.evaluate(() => Math.ceil(document.documentElement.getBoundingClientRect().height))
+        // visual-suite-repair V3: html is height:100%, so its box is always the viewport; scrollHeight is the page. Checks above may have scrolled.
+        const docH = await p.evaluate(() => { window.scrollTo(0, 0); return document.documentElement.scrollHeight })
         await p.setViewportSize({ width, height: Math.max(900, docH) })
         await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
+        expect(await p.evaluate(() => [window.scrollY, document.documentElement.scrollHeight - window.innerHeight])).toEqual([0, 0]) // V3: the whole page is in the shot
         await expect(p).toHaveScreenshot(`${view}-${width}-${theme}.png`)
         await p.addScriptTag({ path: path.join(__dirname, 'vendor', 'axe-4.9.1.min.js') }) // visual-flake R4: no network
         const v = await p.evaluate(async () => (await window.axe.run(document.getElementById('app'), { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa'] } })).violations.map(x => x.id + ':' + x.nodes.map(n => n.target.join(' ')).join('|')))
