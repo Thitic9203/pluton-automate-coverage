@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-23T04:05:00.000Z",
-  "source": "skip-line-audit ols@47896eb2 pyrite@47c2e775 + manual-extra 4 + pyrite-manual-15dec 12 + pyrite-nonqa-21dec 23 + pyrite-pyr790-struck-22dec 5 - 4184 (automated) + pyrite-invalid-22dec 21 - pyrite-deleted-23dec 16 - pyrite-scripted-23dec 37",
+  "generatedAt": "2026-12-24T04:00:00.000Z",
+  "source": "skip-line-audit ols@47896eb2 pyrite@47c2e775 + manual-extra 4 + pyrite-manual-15dec 12 + pyrite-nonqa-21dec 23 + pyrite-pyr790-struck-22dec 5 - 4184 (automated) + pyrite-invalid-22dec 21 - pyrite-deleted-23dec 16 - pyrite-scripted-23dec 37 + pyrite-agent-24dec 2",
   "cases": [
     {
       "project": "PYR",
@@ -345,6 +345,18 @@
       "caseId": "PYRITE-3063",
       "title": "ตรวจสอบปุ่ม \"กลับหน้าแรก\" ในหน้า 404 ของบัญชีที่ไม่มีเมนู",
       "reason": "หน้าข้อความของบัญชีที่ไม่มีเมนูยังไม่มีใน UCBS (ตรวจโค้ดแอป 22 ธ.ค. 2026) บทบาทที่ไม่มีสิทธิ์หน้าแรกเป็นงานของ PYR-969 จึงยังไม่มีอะไรให้ตรวจ"
+    },
+    {
+      "project": "PYR",
+      "caseId": "PYRITE-2481",
+      "title": "ตรวจสอบการแสดง role ของ account ที่มีหลาย role",
+      "reason": "NCBS เก็บบทบาทได้บัญชีละ 1 บทบาท (ตรวจโค้ดแอป 24 ธ.ค. 2026) จึงไม่มีบัญชีที่มี 2 บทบาทให้ตรวจการแสดงผลตาม AC_13"
+    },
+    {
+      "project": "PYR",
+      "caseId": "PYRITE-2551",
+      "title": "ตรวจสอบว่าการสร้างและการส่งคำเชิญบันทึกในประวัติการใช้งาน",
+      "reason": "DEV ยังไม่มีหน้าหรือ API ประวัติกิจกรรม (ตรวจโค้ดแอป 24 ธ.ค. 2026) และเคสใน Qase ระบุว่า BLOCKED จนกว่า PO จะบอกชื่อหน้า"
     }
   ]
 }
