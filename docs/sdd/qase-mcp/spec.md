@@ -1,5 +1,9 @@
 # Spec: read-only connector for the Pyrite automate numbers (qase-mcp)
 
+> **Retired 24 Dec 2026** (owner: "แก้มา ทางเชื่อม Qase แบบเดิม"). A custom connector needs an organization Owner, so the Pyrite dashboard
+> reads its Automate numbers from one Jira ticket instead (pluton-ai-agent `docs/sdd/qase-jira-numbers`). `functions/api/mcp.js`,
+> `lib/qase-mcp-core.mjs` and their test are removed; `POST /api/mcp` no longer answers. This file is kept as history.
+
 Source: owner 24 Dec 2026: "Automate จาก Qase อัปเดตทุก 5 นาที กับตอนรีเฟชหน้าไง" (the claude.ai page "Pyrite progress"), then the
 popup answer "ทำ connector ให้ (แนะนำ)": an endpoint in this repository, deployed to production, added once in claude.ai.
 
