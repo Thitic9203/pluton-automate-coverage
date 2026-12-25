@@ -1,6 +1,6 @@
 {
   "generatedAt": "2026-12-24T04:00:00.000Z",
-  "source": "skip-line-audit ols@47896eb2 pyrite@47c2e775 + manual-extra 4 + pyrite-manual-15dec 12 + pyrite-nonqa-21dec 23 + pyrite-pyr790-struck-22dec 5 - 4184 (automated) + pyrite-invalid-22dec 21 - pyrite-deleted-23dec 16 - pyrite-scripted-23dec 37 + pyrite-agent-24dec 2",
+  "source": "skip-line-audit ols@47896eb2 pyrite@47c2e775 + manual-extra 4 + pyrite-manual-15dec 12 + pyrite-nonqa-21dec 23 + pyrite-pyr790-struck-22dec 5 - 4184 (automated) + pyrite-invalid-22dec 21 - pyrite-deleted-23dec 16 - pyrite-scripted-23dec 37 + pyrite-agent-24dec 2 + pyrite-no-logo-25dec 2",
   "cases": [
     {
       "project": "PYR",
@@ -339,6 +339,18 @@
       "caseId": "PYRITE-4455",
       "title": "ตรวจสอบประวัติการแก้ไขหลังบันทึกโลโก้สำเร็จ",
       "reason": "หน้า \"บันทึกการใช้งาน\" ของ UCBS ยังไม่เปิดใช้ และไม่มี API ให้อ่านประวัติ จึงยังไม่มีที่ให้สคริปต์ดูรายการแก้ไขโลโก้"
+    },
+    {
+      "project": "PYR",
+      "caseId": "PYRITE-4456",
+      "title": "ตรวจสอบการ์ดโลโก้และ sidebar ของสถาบันที่ยังไม่มีโลโก้",
+      "reason": "ทุกสถาบันบน DEV มีโลโก้แล้ว และ PO ตอบใน PYR-790 (27 Nov 2026) ว่าทุกสถาบันตั้งชื่อและโลโก้ก่อนเปิดใช้งาน จึงไม่มีสถาบันที่ไม่มีโลโก้ให้ตรวจ · ลองด้วยข้อมูลจำลองแล้ว ชื่อที่แสดงคือชื่อระบบของสถาบัน ไม่ตรงกับ AC_07 ของ PYR-805 ซึ่งถาม PO ไว้แล้ว"
+    },
+    {
+      "project": "PYR",
+      "caseId": "PYRITE-4467",
+      "title": "ตรวจสอบการบันทึกโลโก้ครั้งแรกของสถาบันที่ยังไม่มีโลโก้",
+      "reason": "ทุกสถาบันบน DEV มีโลโก้แล้ว และ PO ตอบใน PYR-790 (27 Nov 2026) ว่าทุกสถาบันตั้งชื่อและโลโก้ก่อนเปิดใช้งาน จึงไม่มีสถาบันที่ไม่มีโลโก้ให้ตรวจ · ลองด้วยข้อมูลจำลองแล้ว ชื่อที่แสดงคือชื่อระบบของสถาบัน ไม่ตรงกับ AC_07 ของ PYR-805 ซึ่งถาม PO ไว้แล้ว"
     }
   ]
 }
